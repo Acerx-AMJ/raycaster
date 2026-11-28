@@ -1,44 +1,190 @@
+#include <math.h>
 #include <raylib.h>
+#include <raymath.h>
 
+// constants
 const int TARGET_FPS = 30;
-const int WIDTH = 400;
-const int HEIGHT = 300;
-const int SIZE = WIDTH * HEIGHT;
-const int UPSCALE_FACTOR = 2;
+const int WIDTH = 320;
+const int HEIGHT = 200;
+const int UPSCALE_FACTOR = 3;
+
+const float MOVE_SPEED = 5.0f;
+const float ROT_SPEED = 1.5f;
+
+#define MAP_WIDTH 24
+#define MAP_HEIGHT 24
+
+const int WORLD_MAP[MAP_WIDTH][MAP_HEIGHT] = {
+   {1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1},
+   {1,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,1},
+   {1,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,1},
+   {1,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,1},
+   {1,0,0,0,0,0,2,2,2,2,2,0,0,0,0,3,0,3,0,3,0,0,0,1},
+   {1,0,0,0,0,0,2,0,0,0,2,0,0,0,0,0,0,0,0,0,0,0,0,1},
+   {1,0,0,0,0,0,2,0,0,0,2,0,0,0,0,3,0,0,0,3,0,0,0,1},
+   {1,0,0,0,0,0,2,0,0,0,2,0,0,0,0,0,0,0,0,0,0,0,0,1},
+   {1,0,0,0,0,0,2,2,0,2,2,0,0,0,0,3,0,3,0,3,0,0,0,1},
+   {1,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,1},
+   {1,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,1},
+   {1,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,1},
+   {1,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,1},
+   {1,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,1},
+   {1,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,1},
+   {1,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,1},
+   {1,4,4,4,4,4,4,4,4,0,0,0,0,0,0,0,0,0,0,0,0,0,0,1},
+   {1,4,0,4,0,0,0,0,4,0,0,0,0,0,0,0,0,0,0,0,0,0,0,1},
+   {1,4,0,0,0,0,5,0,4,0,0,0,0,0,0,0,0,0,0,0,0,0,0,1},
+   {1,4,0,4,0,0,0,0,4,0,0,0,0,0,0,0,0,0,0,0,0,0,0,1},
+   {1,4,0,4,4,4,4,4,4,0,0,0,0,0,0,0,0,0,0,0,0,0,0,1},
+   {1,4,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,1},
+   {1,4,4,4,4,4,4,4,4,0,0,0,0,0,0,0,0,0,0,0,0,0,0,1},
+   {1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1}
+};
 
 int main() {
+   // init raylib
    SetTraceLogLevel(LOG_ERROR);
    InitWindow(WIDTH * UPSCALE_FACTOR, HEIGHT * UPSCALE_FACTOR, "Raycaster");
    SetTargetFPS(TARGET_FPS);
    InitAudioDevice();
 
+   // game state
    Image canvas = GenImageColor(WIDTH, HEIGHT, BLACK);
    Texture canvasTexture = LoadTextureFromImage(canvas);
    Color *pixels = canvas.data;
 
-   int x = 0;
-   int y = 0;
-   int dirx = 1;
-   int diry = 1;
+   Vector2 player = {22.0f, 12.0f};
+   Vector2 direction = {-1.0f, 0.0f};
+   Vector2 plane = {0.0f, 0.66f};
 
+   // game loop
    while (!WindowShouldClose()) {
-      x += dirx;
-      y += diry;
-      if (x >= WIDTH) { x = WIDTH - 1; dirx = -dirx; }
-      if (x < 0) { x = 0; dirx = -dirx; }
-      if (y >= HEIGHT) { y = HEIGHT - 1; diry = -diry; }
-      if (y < 0) { y = 0; diry = -diry; }
-      pixels[y * WIDTH + x] = RED;
+      // update controls
+      if (IsKeyDown(KEY_W)) {
+         float targetx = direction.x * MOVE_SPEED * GetFrameTime();
+         float targety = direction.y * MOVE_SPEED * GetFrameTime();
+
+         if (!WORLD_MAP[(int)(player.x + targetx)][(int)player.y]) player.x += targetx;
+         if (!WORLD_MAP[(int)player.x][(int)(player.y + targety)]) player.y += targety;
+      }
+
+      if (IsKeyDown(KEY_S)) {
+         float targetx = direction.x * MOVE_SPEED * GetFrameTime();
+         float targety = direction.y * MOVE_SPEED * GetFrameTime();
+
+         if (!WORLD_MAP[(int)(player.x - targetx)][(int)player.y]) player.x -= targetx;
+         if (!WORLD_MAP[(int)player.x][(int)(player.y - targety)]) player.y -= targety;
+      }
+
+      if (IsKeyDown(KEY_D)) {
+         float rotSpeed = ROT_SPEED * GetFrameTime();
+         float oldDirX = direction.x;
+         direction.x = direction.x * cos(-rotSpeed) - direction.y * sin(-rotSpeed);
+         direction.y = oldDirX * sin(-rotSpeed) + direction.y * cos(-rotSpeed);
+         float oldPlaneX = plane.x;
+         plane.x = plane.x * cos(-rotSpeed) - plane.y * sin(-rotSpeed);
+         plane.y = oldPlaneX * sin(-rotSpeed) + plane.y * cos(-rotSpeed);
+      }
+
+      if (IsKeyDown(KEY_A)) {
+         float rotSpeed = ROT_SPEED * GetFrameTime();
+         float oldDirX = direction.x;
+         direction.x = direction.x * cos(rotSpeed) - direction.y * sin(rotSpeed);
+         direction.y = oldDirX * sin(rotSpeed) + direction.y * cos(rotSpeed);
+         float oldPlaneX = plane.x;
+         plane.x = plane.x * cos(rotSpeed) - plane.y * sin(rotSpeed);
+         plane.y = oldPlaneX * sin(rotSpeed) + plane.y * cos(rotSpeed);
+      }
+
+      // raycast
+      ImageClearBackground(&canvas, BLACK);
+      for (int x = 0; x < WIDTH; ++x) {
+         float camx = 2.0f * x / (float)WIDTH - 1.0f;
+         float raydirx = direction.x + plane.x * camx;
+         float raydiry = direction.y + plane.y * camx;
+         float deltax = raydirx == 0.0f ? INFINITY : fabsf(1.0f / raydirx);
+         float deltay = raydiry == 0.0f ? INFINITY : fabsf(1.0f / raydiry);
+
+         int mapX = player.x;
+         int mapY = player.y;
+
+         float sideDistX, sideDistY, perpWallDist;
+         int stepX, stepY, side;
+
+         // calculate correct steps
+         if (raydirx < 0.0f) {
+            stepX = -1;
+            sideDistX = (player.x - mapX) * deltax;
+         }
+         else {
+            stepX = 1;
+            sideDistX = (mapX + 1.0f - player.x) * deltax;
+         }
+
+         if (raydiry < 0) {
+            stepY = -1;
+            sideDistY = (player.y - mapY) * deltay;
+         }
+         else {
+            stepY = 1;
+            sideDistY = (mapY + 1.0f - player.y) * deltay;
+         }
+
+         // perform the DDA steps
+         do {
+            if (sideDistX < sideDistY) {
+               sideDistX += deltax;
+               mapX += stepX;
+               side = 0;
+            }
+            else {
+               sideDistY += deltay;
+               mapY += stepY;
+               side = 1;
+            }
+         }
+         while (WORLD_MAP[mapX][mapY] == 0);
+
+         // calculate the distance to the wall
+         if (side == 0) {
+            perpWallDist = sideDistX - deltax;
+         }
+         else {
+            perpWallDist = sideDistY - deltay;
+         }
+
+         // draw the lines
+         int lineHeight = HEIGHT / perpWallDist;
+         int drawStart = fmaxf(-lineHeight / 2.0f + HEIGHT / 2.0f, 0.0f);
+         int drawEnd = fminf(lineHeight / 2.0f + HEIGHT / 2.0f, HEIGHT - 1);
+
+         Color color;
+         switch (WORLD_MAP[mapX][mapY]) {
+         case 1: color = RED; break;
+         case 2: color = GREEN; break;
+         case 3: color = BLUE; break;
+         case 4: color = WHITE; break;
+         default: color = YELLOW; break;
+         }
+
+         if (side == 1) {
+            color.r /= 2;
+            color.g /= 2;
+            color.b /= 2;
+         }
+
+         for (int y = drawStart; y < drawEnd; ++y) {
+            pixels[y * WIDTH + x] = color;
+         }
+      }
 
       BeginDrawing();
-         // ImageClearBackground(&canvas, BLACK);
          UpdateTexture(canvasTexture, canvas.data);
-         ClearBackground(BLACK);
          DrawTexturePro(canvasTexture, (Rectangle){0, 0, (float)WIDTH, (float)HEIGHT}, (Rectangle){0, 0, (float)GetScreenWidth(), (float)GetScreenHeight()}, (Vector2){0, 0}, 0, WHITE);
-         DrawFPS(0, 0);
       EndDrawing();
    }
 
+   // game cleanup
    UnloadTexture(canvasTexture);
    UnloadImage(canvas);
    CloseAudioDevice();
