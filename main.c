@@ -17,6 +17,8 @@
 #define TEXTURE_COUNT 8
 #define TEXTURE_SIZE 64
 
+const int floorTexture = 3;
+const int ceilingTexture = 6;
 const int WORLD_MAP[MAP_WIDTH][MAP_HEIGHT] = {
    {4,4,4,4,4,4,4,4,4,4,4,4,4,4,4,4,7,7,7,7,7,7,7,7},
    {4,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,7,0,0,0,0,0,0,7},
@@ -121,6 +123,48 @@ int main() {
       const float halfHeight = HEIGHT * 0.5f;
       const float inverseWidth = 1.0f / WIDTH;
 
+      // floor casting
+      Color *floorData = texturemap[floorTexture].data;
+      Color *ceilingData = texturemap[ceilingTexture].data;
+      for(int y = 0; y < HEIGHT; ++y) {
+         float raydirx0 = direction.x - plane.x;
+         float raydiry0 = direction.y - plane.y;
+         float raydirx1 = direction.x + plane.x;
+         float raydiry1 = direction.y + plane.y;
+
+         int p = y - halfHeight;
+         float rowDistance = halfHeight / p;
+
+         float floorStepX = rowDistance * (raydirx1 - raydirx0) * inverseWidth;
+         float floorStepY = rowDistance * (raydiry1 - raydiry0) * inverseWidth;
+         float floorX = player.x + rowDistance * raydirx0;
+         float floorY = player.y + rowDistance * raydiry0;
+
+         for(int x = 0; x < WIDTH; x++) {
+            int tx = (int)(TEXTURE_SIZE * (floorX - floorf(floorX))) & (TEXTURE_SIZE - 1);
+            int ty = (int)(TEXTURE_SIZE * (floorY - floorf(floorY))) & (TEXTURE_SIZE - 1);
+            int idx = TEXTURE_SIZE * ty + tx;
+
+            floorX += floorStepX;
+            floorY += floorStepY;
+
+            // floor
+            Color color = floorData[idx];
+            color.r >>= 1;
+            color.g >>= 1;
+            color.b >>= 1;
+            pixels[x * HEIGHT + y] = color;
+
+            // ceiling
+            color = ceilingData[idx];
+            color.r >>= 1;
+            color.g >>= 1;
+            color.b >>= 1;
+            pixels[x * HEIGHT + (HEIGHT - y - 1)] = color;
+         }
+      }
+
+      // wall casting
       for (int x = 0; x < WIDTH; ++x) {
          float camx = (2.0f * x) * inverseWidth - 1.0f;
          float raydirx = direction.x + plane.x * camx;
@@ -198,7 +242,7 @@ int main() {
          Color *pixelRow = &pixels[x * HEIGHT];
          Color *textureRow = &((Color*)texturemap[texid].data)[tx * TEXTURE_SIZE];
 
-         for (int y = drawStart; y < drawEnd; ++y) {
+         for (int y = drawStart; y <= drawEnd; ++y) {
             int ty = (int)texpos & (TEXTURE_SIZE - 1);
             texpos += step;
             Color color = textureRow[ty];
