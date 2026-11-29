@@ -1,6 +1,6 @@
-#include <math.h>
 #include <raylib.h>
 #include <raymath.h>
+#include <stdlib.h>
 
 // constants
 #define TARGET_FPS 3000
@@ -14,37 +14,87 @@
 
 #define MAP_WIDTH 24
 #define MAP_HEIGHT 24
-#define TEXTURE_COUNT 8
 #define TEXTURE_SIZE 64
+#define TEXTURE_COUNT 11
+#define SPRITE_COUNT 19
 
+// structures
+typedef struct {
+   float x, y;
+   int texture;
+} Sprite;
+
+typedef struct {
+   float distance;
+   int index;
+} SpriteOrder;
+
+// map layout
 const int floorTexture = 3;
 const int ceilingTexture = 6;
 const int WORLD_MAP[MAP_WIDTH][MAP_HEIGHT] = {
-   {4,4,4,4,4,4,4,4,4,4,4,4,4,4,4,4,7,7,7,7,7,7,7,7},
-   {4,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,7,0,0,0,0,0,0,7},
-   {4,0,1,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,7},
-   {4,0,2,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,7},
-   {4,0,3,0,0,0,0,0,0,0,0,0,0,0,0,0,7,0,0,0,0,0,0,7},
-   {4,0,4,0,0,0,0,5,5,5,5,5,5,5,5,5,7,7,0,7,7,7,7,7},
-   {4,0,5,0,0,0,0,5,0,5,0,5,0,5,0,5,7,0,0,0,7,7,7,1},
-   {4,0,6,0,0,0,0,5,0,0,0,0,0,0,0,5,7,0,0,0,0,0,0,8},
-   {4,0,7,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,7,7,7,1},
-   {4,0,8,0,0,0,0,5,0,0,0,0,0,0,0,5,7,0,0,0,0,0,0,8},
-   {4,0,0,0,0,0,0,5,0,0,0,0,0,0,0,5,7,0,0,0,7,7,7,1},
-   {4,0,0,0,0,0,0,5,5,5,5,0,5,5,5,5,7,7,7,7,7,7,7,1},
-   {6,6,6,6,6,6,6,6,6,6,6,0,6,6,6,6,6,6,6,6,6,6,6,6},
-   {8,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,4},
-   {6,6,6,6,6,6,0,6,6,6,6,0,6,6,6,6,6,6,6,6,6,6,6,6},
-   {4,4,4,4,4,4,0,4,4,4,6,0,6,2,2,2,2,2,2,2,3,3,3,3},
-   {4,0,0,0,0,0,0,0,0,4,6,0,6,2,0,0,0,0,0,2,0,0,0,2},
-   {4,0,0,0,0,0,0,0,0,0,0,0,6,2,0,0,5,0,0,2,0,0,0,2},
-   {4,0,0,0,0,0,0,0,0,4,6,0,6,2,0,0,0,0,0,2,2,0,2,2},
-   {4,0,6,0,6,0,0,0,0,4,6,0,0,0,0,0,5,0,0,0,0,0,0,2},
-   {4,0,0,5,0,0,0,0,0,4,6,0,6,2,0,0,0,0,0,2,2,0,2,2},
-   {4,0,6,0,6,0,0,0,0,4,6,0,6,2,0,0,5,0,0,2,0,0,0,2},
-   {4,0,0,0,0,0,0,0,0,4,6,0,6,2,0,0,0,0,0,2,0,0,0,2},
-   {4,4,4,4,4,4,4,4,4,4,1,1,1,2,2,2,2,2,2,3,3,3,3,3}
+   {8,8,8,8,8,8,8,8,8,8,8,4,4,6,4,4,6,4,6,4,4,4,6,4},
+   {8,0,0,0,0,0,0,0,0,0,8,4,0,0,0,0,0,0,0,0,0,0,0,4},
+   {8,0,3,3,0,0,0,0,0,8,8,4,0,0,0,0,0,0,0,0,0,0,0,6},
+   {8,0,0,3,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,6},
+   {8,0,3,3,0,0,0,0,0,8,8,4,0,0,0,0,0,0,0,0,0,0,0,4},
+   {8,0,0,0,0,0,0,0,0,0,8,4,0,0,0,0,0,6,6,6,0,6,4,6},
+   {8,8,8,8,0,8,8,8,8,8,8,4,4,4,4,4,4,6,0,0,0,0,0,6},
+   {7,7,7,7,0,7,7,7,7,0,8,0,8,0,8,0,8,4,0,4,0,6,0,6},
+   {7,7,0,0,0,0,0,0,7,8,0,8,0,8,0,8,8,6,0,0,0,0,0,6},
+   {7,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,8,6,0,0,0,0,0,4},
+   {7,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,8,6,0,6,0,6,0,6},
+   {7,7,0,0,0,0,0,0,7,8,0,8,0,8,0,8,8,6,4,6,0,6,6,6},
+   {7,7,7,7,0,7,7,7,7,8,8,4,0,6,8,4,8,3,3,3,0,3,3,3},
+   {2,2,2,2,0,2,2,2,2,4,6,4,0,0,6,0,6,3,0,0,0,0,0,3},
+   {2,2,0,0,0,0,0,2,2,4,0,0,0,0,0,0,4,3,0,0,0,0,0,3},
+   {2,0,0,0,0,0,0,0,2,4,0,0,0,0,0,0,4,3,0,0,0,0,0,3},
+   {1,0,0,0,0,0,0,0,1,4,4,4,4,4,6,0,6,3,3,0,0,0,3,3},
+   {2,0,0,0,0,0,0,0,2,2,2,1,2,2,2,6,6,0,0,5,0,5,0,5},
+   {2,2,0,0,0,0,0,2,2,2,0,0,0,2,2,0,5,0,5,0,0,0,5,5},
+   {2,0,0,0,0,0,0,0,2,0,0,0,0,0,2,5,0,5,0,5,0,5,0,5},
+   {1,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,5},
+   {2,0,0,0,0,0,0,0,2,0,0,0,0,0,2,5,0,5,0,5,0,5,0,5},
+   {2,2,0,0,0,0,0,2,2,2,0,0,0,2,2,0,5,0,5,0,0,0,5,5},
+   {2,2,2,2,1,2,2,2,2,2,2,1,2,2,2,5,5,5,5,5,5,5,5,5}
 };
+
+Sprite sprites[SPRITE_COUNT] = {
+   {20.5, 11.5, 10}, //green light in front of playerstart
+   //green lights in every room
+   {18.5,4.5, 10},
+   {10.0,4.5, 10},
+   {10.0,12.5,10},
+   {3.5, 6.5, 10},
+   {3.5, 20.5,10},
+   {3.5, 14.5,10},
+   {14.5,20.5,10},
+
+   //row of pillars in front of wall: fisheye test
+   {18.5, 10.5, 9},
+   {18.5, 11.5, 9},
+   {18.5, 12.5, 9},
+
+   //some barrels around the map
+   {21.5, 1.5, 8},
+   {15.5, 1.5, 8},
+   {16.0, 1.8, 8},
+   {16.2, 1.2, 8},
+   {3.5,  2.5, 8},
+   {9.5, 15.5, 8},
+   {10.0, 15.1,8},
+   {10.5, 15.8,8},
+};
+
+int comp(const void *a, const void *b) {
+   SpriteOrder f = *((SpriteOrder*)a);
+   SpriteOrder s = *((SpriteOrder*)b);
+   return (f.distance < s.distance) - (f.distance > s.distance);
+}
+
+void sortSprites(SpriteOrder *order, int amount) {
+   qsort(order, SPRITE_COUNT, sizeof(SpriteOrder), comp);
+}
 
 int main() {
    // init raylib
@@ -57,6 +107,9 @@ int main() {
    Image canvas = GenImageColor(HEIGHT, WIDTH, BLACK);
    Texture canvasTexture = LoadTextureFromImage(canvas);
    Color *pixels = canvas.data;
+
+   float zbuffer[WIDTH];
+   SpriteOrder spriteOrder[SPRITE_COUNT];
 
    Vector2 player = {22.0f, 11.5f};
    Vector2 direction = {-1.0f, 0.0f};
@@ -72,6 +125,9 @@ int main() {
       LoadImage("assets/mossystone.png"),
       LoadImage("assets/planks.png"),
       LoadImage("assets/cobblestone.png"),
+      LoadImage("assets/barrel.png"),
+      LoadImage("assets/pillar.png"),
+      LoadImage("assets/lamp.png"),
    };
 
    // flip the textures by 90 degrees to improve cache friendliness. since the whole engine
@@ -121,7 +177,9 @@ int main() {
       // raycast
       ImageClearBackground(&canvas, BLACK);
       const float halfHeight = HEIGHT * 0.5f;
+      const float halfWidth = WIDTH * 0.5f;
       const float inverseWidth = 1.0f / WIDTH;
+      const float one256th = 1.0f / 256.0f;
 
       // floor casting
       Color *floorData = texturemap[floorTexture].data;
@@ -253,6 +311,52 @@ int main() {
             }
             pixelRow[y] = color;
          }
+         zbuffer[x] = perpWallDist;
+      }
+
+      // sprite casting
+      for (int i = 0; i < SPRITE_COUNT; ++i) {
+         float x = player.x - sprites[i].x;
+         float y = player.y - sprites[i].y;
+         spriteOrder[i].index = i;
+         spriteOrder[i].distance = x * x + y * y;
+      }
+      sortSprites(spriteOrder, SPRITE_COUNT);
+
+      for (int i = 0; i < SPRITE_COUNT; i++) {
+         Sprite sprite = sprites[spriteOrder[i].index];
+         Color *data = texturemap[sprite.texture].data;
+
+         float spriteX = sprite.x - player.x;
+         float spriteY = sprite.y - player.y;
+         float invDet = 1.0f / (plane.x * direction.y - direction.x * plane.y);
+         float transformX = invDet * (direction.y * spriteX - direction.x * spriteY);
+         float transformY = invDet * (-plane.y * spriteX + plane.x * spriteY);
+
+         int spriteScreenX = halfWidth * (1 + transformX / transformY);
+         int spriteSize = fabsf(HEIGHT / transformY);
+         int halfSpriteSize = spriteSize / 2;
+
+         int drawStartY = fmaxf(-halfSpriteSize + halfHeight, 0);
+         int drawEndY = fminf(halfSpriteSize + halfHeight, HEIGHT - 1);
+         int drawStartX = fmaxf(-halfSpriteSize + spriteScreenX, 0);
+         int drawEndX = fminf(halfSpriteSize + spriteScreenX, WIDTH - 1);
+
+         float inverseSpriteSize = TEXTURE_SIZE * 1.0f / spriteSize;
+         int halfScreenX = -halfSpriteSize + spriteScreenX;
+
+         for (int stripe = drawStartX; stripe <= drawEndX; ++stripe) {
+            if (transformY <= 0 || stripe < 0 || stripe >= WIDTH || transformY >= zbuffer[stripe]) {
+               continue;
+            }
+
+            int tx = (stripe - halfScreenX) * inverseSpriteSize;
+            for (int y = drawStartY; y <= drawEndY; ++y) {
+               int ty = (y - halfHeight + halfSpriteSize) * inverseSpriteSize;
+               Color color = data[TEXTURE_SIZE * tx + ty];
+               if (color.a == 255) pixels[stripe * HEIGHT + y] = color;
+            }
+         }
       }
 
       BeginDrawing();
@@ -263,6 +367,10 @@ int main() {
    }
 
    // game cleanup
+   for (int i = 0; i < TEXTURE_COUNT; ++i) {
+      UnloadImage(texturemap[i]);
+   }
+
    UnloadTexture(canvasTexture);
    UnloadImage(canvas);
    CloseAudioDevice();
