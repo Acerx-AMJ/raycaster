@@ -10,7 +10,16 @@
 
 #define FOV 0.7f
 #define MOVE_SPEED 5.0f
-#define ROT_SPEED 2.0f
+#define SLIDE_MULTIPLIER 1.5f
+#define SPRINT_MULTIPLIER 1.35f
+#define ACCELERATION 20.0f
+#define DECELERATION 40.0f
+#define JUMP_RECOVERY 250.0f
+#define JUMP_HEIGHT 85.0f
+#define SLIDE_RECOVERY 50.0f
+#define SLIDE_HEIGHT -50.0f
+#define HEIGHT_SPEED_CHANGE 90.0f
+#define SLIDE_TIME 1.0f
 
 #define MAP_WIDTH 24
 #define MAP_HEIGHT 24
@@ -117,8 +126,12 @@ int main() {
 
    float pitch = 0.0f;
    float jump = 0.0f;
+   float slideTimer = 0.0f;
+   bool sliding = false;
+   bool slideCooldown = false;
 
    Vector2 player = {22.0f, 11.5f};
+   Vector2 velocity = {0, 0};
    Vector2 direction = {-1.0f, 0.0f};
    Vector2 plane = {0.0f, FOV};
 
@@ -157,7 +170,7 @@ int main() {
       float dt = GetFrameTime();
 
       if (delta.x != 0.0f || delta.y != 0.0f) {
-         pitch = Clamp(pitch - delta.y * 0.2f * MOVE_SPEED, -100.0f, 100.0f);
+         pitch = Clamp(pitch - delta.y * 0.2f * MOVE_SPEED, -200.0f, 200.0f);
          direction = Vector2Rotate(direction, delta.x * -0.001f * MOVE_SPEED);
          plane = Vector2Rotate(plane, delta.x * -0.001f * MOVE_SPEED);
       }
@@ -169,14 +182,34 @@ int main() {
       if (IsKeyDown(KEY_D)) move = Vector2Add(move, right);
       if (IsKeyDown(KEY_A)) move = Vector2Subtract(move, right);
 
-      move = Vector2Scale(Vector2Normalize(move), MOVE_SPEED * dt);
-      if (!WORLD_MAP[(int)(player.x + move.x)][(int)player.y]) player.x += move.x;
-      if (!WORLD_MAP[(int)player.x][(int)(player.y + move.y)]) player.y += move.y;
+      move = Vector2Normalize(move);
+      float acceleration = (move.x != 0.0f && move.y != 0.0f ? ACCELERATION : DECELERATION);
+      float targetSpeed = MOVE_SPEED * (sliding ? SLIDE_MULTIPLIER : (IsKeyDown(KEY_LEFT_SHIFT) ? SPRINT_MULTIPLIER : 1.0f) + (jump / HEIGHT_SPEED_CHANGE));
 
-      if (IsKeyDown(KEY_SPACE)) jump = 75;
-      if(IsKeyDown(KEY_LEFT_SHIFT)) jump = -75;
-      if(jump > 0) jump = fmaxf(0, jump - 50 * MOVE_SPEED * dt);
-      if(jump < 0) jump = fminf(0, jump + 50 * MOVE_SPEED * dt);
+      velocity = Vector2MoveTowards(velocity, Vector2Scale(move, targetSpeed), acceleration * dt);
+      float speed = Vector2Length(velocity);
+      Vector2 target = Vector2Scale(velocity, dt);
+      Vector2 oldPlayer = player;
+
+      if (!WORLD_MAP[(int)(player.x + target.x)][(int)player.y]) player.x += target.x;
+      if (!WORLD_MAP[(int)player.x][(int)(player.y + target.y)]) player.y += target.y;
+
+      if (IsKeyPressed(KEY_SPACE) && jump <= 0.0f) jump = JUMP_HEIGHT;
+      if (IsKeyDown(KEY_C) && jump <= 0.0f && speed >= 0.5f && !slideCooldown && Vector2Length(Vector2Subtract(player, oldPlayer)) >= dt && IsKeyDown(KEY_W) && !IsKeyDown(KEY_S)) {
+         slideTimer += dt;
+         slideCooldown = (slideTimer >= SLIDE_TIME);
+         jump = SLIDE_HEIGHT;
+         sliding = true;
+      }
+      else {
+         sliding = false;
+         slideTimer = fmaxf(0.0f, slideTimer - dt);
+         if (slideCooldown) {
+            slideCooldown = (slideTimer > 0.0f);
+         }
+      }
+      if (jump > 0.0f) jump = fmaxf(0.0f, jump - JUMP_RECOVERY * dt);
+      if (jump < 0.0f) jump = fminf(0.0f, jump + SLIDE_RECOVERY * dt);
 
       // floor casting
       Color *floorData = texturemap[floorTexture].data;
@@ -359,7 +392,7 @@ int main() {
       BeginDrawing();
          UpdateTexture(canvasTexture, canvas.data);
          DrawTexturePro(canvasTexture, (Rectangle){0, 0, -HEIGHT, WIDTH}, (Rectangle){0, GetScreenHeight(), GetScreenHeight(), GetScreenWidth()}, (Vector2){0, 0}, -90.0f, WHITE);
-         DrawFPS(0, 0);
+         DrawText(TextFormat("%.2f u/s", speed), 1, 1, 20.0f, WHITE);
       EndDrawing();
    }
 
