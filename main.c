@@ -3,42 +3,42 @@
 #include <raymath.h>
 
 // constants
-const int TARGET_FPS = 30;
-const int WIDTH = 320;
-const int HEIGHT = 200;
-const int UPSCALE_FACTOR = 3;
+#define TARGET_FPS 30
+#define WIDTH 320
+#define HEIGHT 200
+#define UPSCALE_FACTOR 3
 
-const float MOVE_SPEED = 5.0f;
-const float ROT_SPEED = 1.5f;
+#define MOVE_SPEED 5.0f
+#define ROT_SPEED 1.5f
 
 #define MAP_WIDTH 24
 #define MAP_HEIGHT 24
 
 const int WORLD_MAP[MAP_WIDTH][MAP_HEIGHT] = {
-   {1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1},
-   {1,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,1},
-   {1,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,1},
-   {1,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,1},
-   {1,0,0,0,0,0,2,2,2,2,2,0,0,0,0,3,0,3,0,3,0,0,0,1},
-   {1,0,0,0,0,0,2,0,0,0,2,0,0,0,0,0,0,0,0,0,0,0,0,1},
-   {1,0,0,0,0,0,2,0,0,0,2,0,0,0,0,3,0,0,0,3,0,0,0,1},
-   {1,0,0,0,0,0,2,0,0,0,2,0,0,0,0,0,0,0,0,0,0,0,0,1},
-   {1,0,0,0,0,0,2,2,0,2,2,0,0,0,0,3,0,3,0,3,0,0,0,1},
-   {1,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,1},
-   {1,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,1},
-   {1,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,1},
-   {1,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,1},
-   {1,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,1},
-   {1,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,1},
-   {1,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,1},
-   {1,4,4,4,4,4,4,4,4,0,0,0,0,0,0,0,0,0,0,0,0,0,0,1},
-   {1,4,0,4,0,0,0,0,4,0,0,0,0,0,0,0,0,0,0,0,0,0,0,1},
-   {1,4,0,0,0,0,5,0,4,0,0,0,0,0,0,0,0,0,0,0,0,0,0,1},
-   {1,4,0,4,0,0,0,0,4,0,0,0,0,0,0,0,0,0,0,0,0,0,0,1},
-   {1,4,0,4,4,4,4,4,4,0,0,0,0,0,0,0,0,0,0,0,0,0,0,1},
-   {1,4,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,1},
-   {1,4,4,4,4,4,4,4,4,0,0,0,0,0,0,0,0,0,0,0,0,0,0,1},
-   {1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1}
+   {4,4,4,4,4,4,4,4,4,4,4,4,4,4,4,4,7,7,7,7,7,7,7,7},
+   {4,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,7,0,0,0,0,0,0,7},
+   {4,0,1,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,7},
+   {4,0,2,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,7},
+   {4,0,3,0,0,0,0,0,0,0,0,0,0,0,0,0,7,0,0,0,0,0,0,7},
+   {4,0,4,0,0,0,0,5,5,5,5,5,5,5,5,5,7,7,0,7,7,7,7,7},
+   {4,0,5,0,0,0,0,5,0,5,0,5,0,5,0,5,7,0,0,0,7,7,7,1},
+   {4,0,6,0,0,0,0,5,0,0,0,0,0,0,0,5,7,0,0,0,0,0,0,8},
+   {4,0,7,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,7,7,7,1},
+   {4,0,8,0,0,0,0,5,0,0,0,0,0,0,0,5,7,0,0,0,0,0,0,8},
+   {4,0,0,0,0,0,0,5,0,0,0,0,0,0,0,5,7,0,0,0,7,7,7,1},
+   {4,0,0,0,0,0,0,5,5,5,5,0,5,5,5,5,7,7,7,7,7,7,7,1},
+   {6,6,6,6,6,6,6,6,6,6,6,0,6,6,6,6,6,6,6,6,6,6,6,6},
+   {8,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,4},
+   {6,6,6,6,6,6,0,6,6,6,6,0,6,6,6,6,6,6,6,6,6,6,6,6},
+   {4,4,4,4,4,4,0,4,4,4,6,0,6,2,2,2,2,2,2,2,3,3,3,3},
+   {4,0,0,0,0,0,0,0,0,4,6,0,6,2,0,0,0,0,0,2,0,0,0,2},
+   {4,0,0,0,0,0,0,0,0,0,0,0,6,2,0,0,5,0,0,2,0,0,0,2},
+   {4,0,0,0,0,0,0,0,0,4,6,0,6,2,0,0,0,0,0,2,2,0,2,2},
+   {4,0,6,0,6,0,0,0,0,4,6,0,0,0,0,0,5,0,0,0,0,0,0,2},
+   {4,0,0,5,0,0,0,0,0,4,6,0,6,2,0,0,0,0,0,2,2,0,2,2},
+   {4,0,6,0,6,0,0,0,0,4,6,0,6,2,0,0,5,0,0,2,0,0,0,2},
+   {4,0,0,0,0,0,0,0,0,4,6,0,6,2,0,0,0,0,0,2,0,0,0,2},
+   {4,4,4,4,4,4,4,4,4,4,1,1,1,2,2,2,2,2,2,3,3,3,3,3}
 };
 
 int main() {
@@ -53,9 +53,21 @@ int main() {
    Texture canvasTexture = LoadTextureFromImage(canvas);
    Color *pixels = canvas.data;
 
-   Vector2 player = {22.0f, 12.0f};
+   Vector2 player = {22.0f, 11.5f};
    Vector2 direction = {-1.0f, 0.0f};
    Vector2 plane = {0.0f, 0.66f};
+
+   const int texSize = 2;
+   Color texturemap[8][4] = {
+      {RED, GREEN, BLUE, YELLOW},
+      {PURPLE, BLACK, BLACK, PURPLE},
+      {RED, WHITE, WHITE, RED},
+      {RED, ORANGE, YELLOW, ORANGE},
+      {PURPLE, PURPLE, BLUE, BLUE},
+      {BROWN, GRAY, BROWN, BROWN},
+      {YELLOW, YELLOW, WHITE, YELLOW},
+      {RED, GREEN, GREEN, RED},
+   };
 
    // game loop
    while (!WindowShouldClose()) {
@@ -108,7 +120,7 @@ int main() {
          int mapX = player.x;
          int mapY = player.y;
 
-         float sideDistX, sideDistY, perpWallDist;
+         float sideDistX, sideDistY, perpWallDist, wallx;
          int stepX, stepY, side;
 
          // calculate correct steps
@@ -148,9 +160,13 @@ int main() {
          // calculate the distance to the wall
          if (side == 0) {
             perpWallDist = sideDistX - deltax;
+            wallx = player.y + perpWallDist * raydiry;
+            wallx -= floorf((wallx));
          }
          else {
             perpWallDist = sideDistY - deltay;
+            wallx = player.x + perpWallDist * raydirx;
+            wallx -= floorf((wallx));
          }
 
          // draw the lines
@@ -158,22 +174,24 @@ int main() {
          int drawStart = fmaxf(-lineHeight / 2.0f + HEIGHT / 2.0f, 0.0f);
          int drawEnd = fminf(lineHeight / 2.0f + HEIGHT / 2.0f, HEIGHT - 1);
 
-         Color color;
-         switch (WORLD_MAP[mapX][mapY]) {
-         case 1: color = RED; break;
-         case 2: color = GREEN; break;
-         case 3: color = BLUE; break;
-         case 4: color = WHITE; break;
-         default: color = YELLOW; break;
-         }
+         // handle textures
+         int texid = WORLD_MAP[mapX][mapY] - 1;
+         int tx = (wallx - floorf(wallx)) * texSize;
+         if(side == 0 && raydirx > 0.0f) tx = texSize - tx - 1;
+         if(side == 1 && raydiry < 0.0f) tx = texSize - tx - 1;
 
-         if (side == 1) {
-            color.r /= 2;
-            color.g /= 2;
-            color.b /= 2;
-         }
+         float step = 1.0f * texSize / lineHeight;
+         float texpos = (drawStart - HEIGHT / 2.0f + lineHeight / 2.0f) * step;
 
          for (int y = drawStart; y < drawEnd; ++y) {
+            int ty = (int)texpos & (texSize - 1);
+            texpos += step;
+            Color color = texturemap[texid][ty * texSize + tx];
+            if (side == 1) {
+               color.r *= 0.8f;
+               color.g *= 0.8f;
+               color.b *= 0.8f;
+            }
             pixels[y * WIDTH + x] = color;
          }
       }
