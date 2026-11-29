@@ -8,6 +8,7 @@
 #define HEIGHT 200
 #define UPSCALE_FACTOR 3
 
+#define FOV 0.7f
 #define MOVE_SPEED 5.0f
 #define ROT_SPEED 2.0f
 
@@ -99,6 +100,13 @@ int main() {
    InitAudioDevice();
    DisableCursor();
 
+   const float focal = (WIDTH * 0.5f) / FOV;
+   const float halfFocal = focal * 0.5f;
+   const float halfHeight = HEIGHT * 0.5f;
+   const float halfWidth = WIDTH * 0.5f;
+   const float inverseWidth = 1.0f / WIDTH;
+   const float one256th = 1.0f / 256.0f;
+
    // game state
    Image canvas = GenImageColor(HEIGHT, WIDTH, BLACK);
    Texture canvasTexture = LoadTextureFromImage(canvas);
@@ -112,7 +120,7 @@ int main() {
 
    Vector2 player = {22.0f, 11.5f};
    Vector2 direction = {-1.0f, 0.0f};
-   Vector2 plane = {0.0f, 0.66f};
+   Vector2 plane = {0.0f, FOV};
 
    // setup textures
    Image texturemap[TEXTURE_COUNT] = {
@@ -165,21 +173,15 @@ int main() {
       if (!WORLD_MAP[(int)(player.x + move.x)][(int)player.y]) player.x += move.x;
       if (!WORLD_MAP[(int)player.x][(int)(player.y + move.y)]) player.y += move.y;
 
-    if (IsKeyDown(KEY_SPACE)) jump = 75;
-    if(IsKeyDown(KEY_LEFT_SHIFT)) jump = -75;
-    if(jump > 0) jump = fmaxf(0, jump - 50 * MOVE_SPEED * dt);
-    if(jump < 0) jump = fminf(0, jump + 50 * MOVE_SPEED * dt);
-
-      // raycast
-      ImageClearBackground(&canvas, BLACK);
-      const float halfHeight = HEIGHT * 0.5f;
-      const float halfWidth = WIDTH * 0.5f;
-      const float inverseWidth = 1.0f / WIDTH;
-      const float one256th = 1.0f / 256.0f;
+      if (IsKeyDown(KEY_SPACE)) jump = 75;
+      if(IsKeyDown(KEY_LEFT_SHIFT)) jump = -75;
+      if(jump > 0) jump = fmaxf(0, jump - 50 * MOVE_SPEED * dt);
+      if(jump < 0) jump = fminf(0, jump + 50 * MOVE_SPEED * dt);
 
       // floor casting
       Color *floorData = texturemap[floorTexture].data;
       Color *ceilingData = texturemap[ceilingTexture].data;
+   
       for(int y = 0; y < HEIGHT; ++y) {
          float raydirx0 = direction.x - plane.x;
          float raydiry0 = direction.y - plane.y;
@@ -188,7 +190,7 @@ int main() {
 
          bool isFloor = (y > halfHeight + pitch);
          int p = (isFloor ? y - halfHeight - pitch : halfHeight - y + pitch);
-         float camZ = (isFloor ? halfHeight + jump : halfHeight - jump);
+         float camZ = (isFloor ? halfFocal + jump : halfFocal - jump);
          float rowDistance = camZ / p;
 
          float floorStepX = rowDistance * (raydirx1 - raydirx0) * inverseWidth;
@@ -214,14 +216,15 @@ int main() {
 
       // wall casting
       for (int x = 0; x < WIDTH; ++x) {
-         float camx = (2.0f * x) * inverseWidth - 1.0f;
+         float camx = 2.0f * x * inverseWidth - 1.0f;
          float raydirx = direction.x + plane.x * camx;
          float raydiry = direction.y + plane.y * camx;
-         float deltax = (raydirx == 0.0f ? INFINITY : fabsf(1.0f / raydirx));
-         float deltay = (raydiry == 0.0f ? INFINITY : fabsf(1.0f / raydiry));
 
          int mapX = player.x;
          int mapY = player.y;
+
+         float deltax = (raydirx == 0.0f ? INFINITY : fabsf(1.0f / raydirx));
+         float deltay = (raydiry == 0.0f ? INFINITY : fabsf(1.0f / raydiry));
 
          float sideDistX, sideDistY, perpWallDist, wallx;
          int stepX, stepY, side;
@@ -264,22 +267,22 @@ int main() {
          if (side == 0) {
             perpWallDist = sideDistX - deltax;
             wallx = player.y + perpWallDist * raydiry;
-            wallx -= floorf((wallx));
+            wallx -= floorf(wallx);
          }
          else {
             perpWallDist = sideDistY - deltay;
             wallx = player.x + perpWallDist * raydirx;
-            wallx -= floorf((wallx));
+            wallx -= floorf(wallx);
          }
 
          // draw the lines
          float inversePerp = 1.0f / perpWallDist;
-         int lineHeight = HEIGHT * inversePerp;
+         int lineHeight = focal * inversePerp;
          float halfLineHeight = lineHeight * 0.5f;
          float camZ = jump * inversePerp;
 
          int drawStart = fmaxf(-halfLineHeight + halfHeight + pitch + camZ, 0.0f);
-         int drawEnd = fminf(halfLineHeight + halfHeight + pitch + camZ, HEIGHT - 1);
+         int drawEnd = fminf(halfLineHeight + halfHeight + pitch + camZ, HEIGHT);
 
          // handle textures
          int texid = WORLD_MAP[mapX][mapY] - 1;
@@ -293,7 +296,7 @@ int main() {
          Color *pixelRow = &pixels[x * HEIGHT];
          Color *textureRow = &((Color*)texturemap[texid].data)[tx * TEXTURE_SIZE];
 
-         for (int y = drawStart; y <= drawEnd; ++y) {
+         for (int y = drawStart; y < drawEnd; ++y) {
             int ty = (int)texpos & (TEXTURE_SIZE - 1);
             texpos += step;
             Color color = textureRow[ty];
@@ -328,24 +331,24 @@ int main() {
 
          int spriteScreenX = halfWidth * (1 + transformX / transformY);
          int moveScreen = pitch + jump / transformY;
-         int spriteSize = fabsf(HEIGHT / transformY);
+         int spriteSize = fabsf(focal / transformY);
          int halfSpriteSize = spriteSize / 2;
 
          int drawStartY = fmaxf(-halfSpriteSize + halfHeight + moveScreen, 0);
-         int drawEndY = fminf(halfSpriteSize + halfHeight + moveScreen, HEIGHT - 1);
+         int drawEndY = fminf(halfSpriteSize + halfHeight + moveScreen, HEIGHT);
          int drawStartX = fmaxf(-halfSpriteSize + spriteScreenX, 0);
-         int drawEndX = fminf(halfSpriteSize + spriteScreenX, WIDTH - 1);
+         int drawEndX = fminf(halfSpriteSize + spriteScreenX, WIDTH);
 
          float inverseSpriteSize = TEXTURE_SIZE * 1.0f / spriteSize;
          int halfScreenX = -halfSpriteSize + spriteScreenX;
 
-         for (int stripe = drawStartX; stripe <= drawEndX; ++stripe) {
+         for (int stripe = drawStartX; stripe < drawEndX; ++stripe) {
             if (transformY <= 0 || stripe < 0 || stripe >= WIDTH || transformY >= zbuffer[stripe]) {
                continue;
             }
 
             int tx = (stripe - halfScreenX) * inverseSpriteSize;
-            for (int y = drawStartY; y <= drawEndY; ++y) {
+            for (int y = drawStartY; y < drawEndY; ++y) {
                int ty = (y - moveScreen - halfHeight + halfSpriteSize) * inverseSpriteSize;
                Color color = data[TEXTURE_SIZE * tx + ty];
                if (color.a == 255) pixels[stripe * HEIGHT + y] = color;
@@ -355,7 +358,7 @@ int main() {
 
       BeginDrawing();
          UpdateTexture(canvasTexture, canvas.data);
-         DrawTexturePro(canvasTexture, (Rectangle){0, 0, -(float)HEIGHT, (float)WIDTH}, (Rectangle){0, (float)GetScreenHeight(), (float)GetScreenHeight(), (float)GetScreenWidth()}, (Vector2){0, 0}, -90.0f, WHITE);
+         DrawTexturePro(canvasTexture, (Rectangle){0, 0, -HEIGHT, WIDTH}, (Rectangle){0, GetScreenHeight(), GetScreenHeight(), GetScreenWidth()}, (Vector2){0, 0}, -90.0f, WHITE);
          DrawFPS(0, 0);
       EndDrawing();
    }
