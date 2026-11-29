@@ -3,16 +3,19 @@
 #include <raymath.h>
 
 // constants
-#define TARGET_FPS 30
+#define TARGET_FPS 3000
 #define WIDTH 320
 #define HEIGHT 200
 #define UPSCALE_FACTOR 3
 
+#define PLAYER_RADIUS 45.0f
 #define MOVE_SPEED 5.0f
-#define ROT_SPEED 1.5f
+#define ROT_SPEED 2.0f
 
 #define MAP_WIDTH 24
 #define MAP_HEIGHT 24
+#define TEXTURE_COUNT 8
+#define TEXTURE_SIZE 64
 
 const int WORLD_MAP[MAP_WIDTH][MAP_HEIGHT] = {
    {4,4,4,4,4,4,4,4,4,4,4,4,4,4,4,4,7,7,7,7,7,7,7,7},
@@ -49,7 +52,7 @@ int main() {
    InitAudioDevice();
 
    // game state
-   Image canvas = GenImageColor(WIDTH, HEIGHT, BLACK);
+   Image canvas = GenImageColor(HEIGHT, WIDTH, BLACK);
    Texture canvasTexture = LoadTextureFromImage(canvas);
    Color *pixels = canvas.data;
 
@@ -57,8 +60,8 @@ int main() {
    Vector2 direction = {-1.0f, 0.0f};
    Vector2 plane = {0.0f, 0.66f};
 
-   const int texSize = 64;
-   Image texturemap[8] = {
+   // setup textures
+   Image texturemap[TEXTURE_COUNT] = {
       LoadImage("assets/eagle.png"),
       LoadImage("assets/bricks.png"),
       LoadImage("assets/purplestone.png"),
@@ -69,6 +72,19 @@ int main() {
       LoadImage("assets/cobblestone.png"),
    };
 
+   // flip the textures by 90 degrees to improve cache friendliness. since the whole engine
+   // is handled vertically, it creates a lot of cache misses. This helps immensely
+   for (int i = 0; i < TEXTURE_COUNT; ++i) {
+      Color *data = texturemap[i].data;
+      for (int x = 0; x < TEXTURE_SIZE; ++x) {
+         for (int y = 0; y < x; ++y) {
+            Color a = data[TEXTURE_SIZE * x + y];
+            data[TEXTURE_SIZE * x + y] = data[TEXTURE_SIZE * y + x];
+            data[TEXTURE_SIZE * y + x] = a;
+         }
+      }
+   }
+
    // game loop
    while (!WindowShouldClose()) {
       // update controls
@@ -76,46 +92,41 @@ int main() {
          float targetx = direction.x * MOVE_SPEED * GetFrameTime();
          float targety = direction.y * MOVE_SPEED * GetFrameTime();
 
-         if (!WORLD_MAP[(int)(player.x + targetx)][(int)player.y]) player.x += targetx;
-         if (!WORLD_MAP[(int)player.x][(int)(player.y + targety)]) player.y += targety;
+         if (!WORLD_MAP[(int)(player.x + targetx * PLAYER_RADIUS)][(int)player.y]) player.x += targetx;
+         if (!WORLD_MAP[(int)player.x][(int)(player.y + targety * PLAYER_RADIUS)]) player.y += targety;
       }
 
       if (IsKeyDown(KEY_S)) {
          float targetx = direction.x * MOVE_SPEED * GetFrameTime();
          float targety = direction.y * MOVE_SPEED * GetFrameTime();
 
-         if (!WORLD_MAP[(int)(player.x - targetx)][(int)player.y]) player.x -= targetx;
-         if (!WORLD_MAP[(int)player.x][(int)(player.y - targety)]) player.y -= targety;
+         if (!WORLD_MAP[(int)(player.x - targetx * PLAYER_RADIUS)][(int)player.y]) player.x -= targetx;
+         if (!WORLD_MAP[(int)player.x][(int)(player.y - targety * PLAYER_RADIUS)]) player.y -= targety;
       }
 
       if (IsKeyDown(KEY_D)) {
          float rotSpeed = ROT_SPEED * GetFrameTime();
-         float oldDirX = direction.x;
-         direction.x = direction.x * cos(-rotSpeed) - direction.y * sin(-rotSpeed);
-         direction.y = oldDirX * sin(-rotSpeed) + direction.y * cos(-rotSpeed);
-         float oldPlaneX = plane.x;
-         plane.x = plane.x * cos(-rotSpeed) - plane.y * sin(-rotSpeed);
-         plane.y = oldPlaneX * sin(-rotSpeed) + plane.y * cos(-rotSpeed);
+         direction = Vector2Rotate(direction, -rotSpeed);
+         plane = Vector2Rotate(plane, -rotSpeed);
       }
 
       if (IsKeyDown(KEY_A)) {
          float rotSpeed = ROT_SPEED * GetFrameTime();
-         float oldDirX = direction.x;
-         direction.x = direction.x * cos(rotSpeed) - direction.y * sin(rotSpeed);
-         direction.y = oldDirX * sin(rotSpeed) + direction.y * cos(rotSpeed);
-         float oldPlaneX = plane.x;
-         plane.x = plane.x * cos(rotSpeed) - plane.y * sin(rotSpeed);
-         plane.y = oldPlaneX * sin(rotSpeed) + plane.y * cos(rotSpeed);
+         direction = Vector2Rotate(direction, rotSpeed);
+         plane = Vector2Rotate(plane, rotSpeed);
       }
 
       // raycast
       ImageClearBackground(&canvas, BLACK);
+      const float halfHeight = HEIGHT * 0.5f;
+      const float inverseWidth = 1.0f / WIDTH;
+
       for (int x = 0; x < WIDTH; ++x) {
-         float camx = 2.0f * x / (float)WIDTH - 1.0f;
+         float camx = (2.0f * x) * inverseWidth - 1.0f;
          float raydirx = direction.x + plane.x * camx;
          float raydiry = direction.y + plane.y * camx;
-         float deltax = raydirx == 0.0f ? INFINITY : fabsf(1.0f / raydirx);
-         float deltay = raydiry == 0.0f ? INFINITY : fabsf(1.0f / raydiry);
+         float deltax = (raydirx == 0.0f ? INFINITY : fabsf(1.0f / raydirx));
+         float deltay = (raydiry == 0.0f ? INFINITY : fabsf(1.0f / raydiry));
 
          int mapX = player.x;
          int mapY = player.y;
@@ -171,35 +182,38 @@ int main() {
 
          // draw the lines
          int lineHeight = HEIGHT / perpWallDist;
-         int drawStart = fmaxf(-lineHeight / 2.0f + HEIGHT / 2.0f, 0.0f);
-         int drawEnd = fminf(lineHeight / 2.0f + HEIGHT / 2.0f, HEIGHT - 1);
+         float halfLineHeight = lineHeight * 0.5f;
+         int drawStart = fmaxf(-halfLineHeight + halfHeight, 0.0f);
+         int drawEnd = fminf(halfLineHeight + halfHeight, HEIGHT - 1);
 
          // handle textures
          int texid = WORLD_MAP[mapX][mapY] - 1;
-         int tx = (wallx - floorf(wallx)) * texSize;
-         if(side == 0 && raydirx > 0.0f) tx = texSize - tx - 1;
-         if(side == 1 && raydiry < 0.0f) tx = texSize - tx - 1;
+         int tx = wallx * TEXTURE_SIZE;
+         if ((side == 0 && raydirx > 0.0f) || (side == 1 && raydiry < 0.0f)) {
+            tx = TEXTURE_SIZE - tx - 1;
+         }
 
-         float step = 1.0f * texSize / lineHeight;
-         float texpos = (drawStart - HEIGHT / 2.0f + lineHeight / 2.0f) * step;
-         Color *data = texturemap[texid].data;
+         float step = 1.0f * TEXTURE_SIZE / lineHeight;
+         float texpos = (drawStart - halfHeight + halfLineHeight) * step;
+         Color *pixelRow = &pixels[x * HEIGHT];
+         Color *textureRow = &((Color*)texturemap[texid].data)[tx * TEXTURE_SIZE];
 
          for (int y = drawStart; y < drawEnd; ++y) {
-            int ty = (int)texpos & (texSize - 1);
+            int ty = (int)texpos & (TEXTURE_SIZE - 1);
             texpos += step;
-            Color color = data[ty * texSize + tx];
+            Color color = textureRow[ty];
             if (side == 1) {
-               color.r *= 0.8f;
-               color.g *= 0.8f;
-               color.b *= 0.8f;
+               color.r >>= 1;
+               color.g >>= 1;
+               color.b >>= 1;
             }
-            pixels[y * WIDTH + x] = color;
+            pixelRow[y] = color;
          }
       }
 
       BeginDrawing();
          UpdateTexture(canvasTexture, canvas.data);
-         DrawTexturePro(canvasTexture, (Rectangle){0, 0, (float)WIDTH, (float)HEIGHT}, (Rectangle){0, 0, (float)GetScreenWidth(), (float)GetScreenHeight()}, (Vector2){0, 0}, 0, WHITE);
+         DrawTexturePro(canvasTexture, (Rectangle){0, 0, -(float)HEIGHT, (float)WIDTH}, (Rectangle){0, (float)GetScreenHeight(), (float)GetScreenHeight(), (float)GetScreenWidth()}, (Vector2){0, 0}, -90.0f, WHITE);
          DrawFPS(0, 0);
       EndDrawing();
    }
