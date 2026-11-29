@@ -3,12 +3,11 @@
 #include <stdlib.h>
 
 // constants
-#define TARGET_FPS 3000
+#define TARGET_FPS 30
 #define WIDTH 320
 #define HEIGHT 200
 #define UPSCALE_FACTOR 3
 
-#define PLAYER_RADIUS 45.0f
 #define MOVE_SPEED 5.0f
 #define ROT_SPEED 2.0f
 
@@ -92,16 +91,13 @@ int comp(const void *a, const void *b) {
    return (f.distance < s.distance) - (f.distance > s.distance);
 }
 
-void sortSprites(SpriteOrder *order, int amount) {
-   qsort(order, SPRITE_COUNT, sizeof(SpriteOrder), comp);
-}
-
 int main() {
    // init raylib
    SetTraceLogLevel(LOG_ERROR);
    InitWindow(WIDTH * UPSCALE_FACTOR, HEIGHT * UPSCALE_FACTOR, "Raycaster");
    SetTargetFPS(TARGET_FPS);
    InitAudioDevice();
+   DisableCursor();
 
    // game state
    Image canvas = GenImageColor(HEIGHT, WIDTH, BLACK);
@@ -110,6 +106,9 @@ int main() {
 
    float zbuffer[WIDTH];
    SpriteOrder spriteOrder[SPRITE_COUNT];
+
+   float pitch = 0.0f;
+   float jump = 0.0f;
 
    Vector2 player = {22.0f, 11.5f};
    Vector2 direction = {-1.0f, 0.0f};
@@ -146,33 +145,30 @@ int main() {
    // game loop
    while (!WindowShouldClose()) {
       // update controls
-      if (IsKeyDown(KEY_W)) {
-         float targetx = direction.x * MOVE_SPEED * GetFrameTime();
-         float targety = direction.y * MOVE_SPEED * GetFrameTime();
+      Vector2 delta = GetMouseDelta();
+      float dt = GetFrameTime();
 
-         if (!WORLD_MAP[(int)(player.x + targetx * PLAYER_RADIUS)][(int)player.y]) player.x += targetx;
-         if (!WORLD_MAP[(int)player.x][(int)(player.y + targety * PLAYER_RADIUS)]) player.y += targety;
+      if (delta.x != 0.0f || delta.y != 0.0f) {
+         pitch = Clamp(pitch - delta.y * 0.2f * MOVE_SPEED, -100.0f, 100.0f);
+         direction = Vector2Rotate(direction, delta.x * -0.001f * MOVE_SPEED);
+         plane = Vector2Rotate(plane, delta.x * -0.001f * MOVE_SPEED);
       }
 
-      if (IsKeyDown(KEY_S)) {
-         float targetx = direction.x * MOVE_SPEED * GetFrameTime();
-         float targety = direction.y * MOVE_SPEED * GetFrameTime();
+      Vector2 right = {direction.y, -direction.x};
+      Vector2 move = {0, 0};
+      if (IsKeyDown(KEY_W)) move = Vector2Add(move, direction);
+      if (IsKeyDown(KEY_S)) move = Vector2Subtract(move, direction);
+      if (IsKeyDown(KEY_D)) move = Vector2Add(move, right);
+      if (IsKeyDown(KEY_A)) move = Vector2Subtract(move, right);
 
-         if (!WORLD_MAP[(int)(player.x - targetx * PLAYER_RADIUS)][(int)player.y]) player.x -= targetx;
-         if (!WORLD_MAP[(int)player.x][(int)(player.y - targety * PLAYER_RADIUS)]) player.y -= targety;
-      }
+      move = Vector2Scale(Vector2Normalize(move), MOVE_SPEED * dt);
+      if (!WORLD_MAP[(int)(player.x + move.x)][(int)player.y]) player.x += move.x;
+      if (!WORLD_MAP[(int)player.x][(int)(player.y + move.y)]) player.y += move.y;
 
-      if (IsKeyDown(KEY_D)) {
-         float rotSpeed = ROT_SPEED * GetFrameTime();
-         direction = Vector2Rotate(direction, -rotSpeed);
-         plane = Vector2Rotate(plane, -rotSpeed);
-      }
-
-      if (IsKeyDown(KEY_A)) {
-         float rotSpeed = ROT_SPEED * GetFrameTime();
-         direction = Vector2Rotate(direction, rotSpeed);
-         plane = Vector2Rotate(plane, rotSpeed);
-      }
+    if (IsKeyDown(KEY_SPACE)) jump = 75;
+    if(IsKeyDown(KEY_LEFT_SHIFT)) jump = -75;
+    if(jump > 0) jump = fmaxf(0, jump - 50 * MOVE_SPEED * dt);
+    if(jump < 0) jump = fminf(0, jump + 50 * MOVE_SPEED * dt);
 
       // raycast
       ImageClearBackground(&canvas, BLACK);
@@ -190,8 +186,10 @@ int main() {
          float raydirx1 = direction.x + plane.x;
          float raydiry1 = direction.y + plane.y;
 
-         int p = y - halfHeight;
-         float rowDistance = halfHeight / p;
+         bool isFloor = (y > halfHeight + pitch);
+         int p = (isFloor ? y - halfHeight - pitch : halfHeight - y + pitch);
+         float camZ = (isFloor ? halfHeight + jump : halfHeight - jump);
+         float rowDistance = camZ / p;
 
          float floorStepX = rowDistance * (raydirx1 - raydirx0) * inverseWidth;
          float floorStepY = rowDistance * (raydiry1 - raydiry0) * inverseWidth;
@@ -206,19 +204,11 @@ int main() {
             floorX += floorStepX;
             floorY += floorStepY;
 
-            // floor
-            Color color = floorData[idx];
+            Color color = (isFloor ? floorData : ceilingData)[idx];
             color.r >>= 1;
             color.g >>= 1;
             color.b >>= 1;
             pixels[x * HEIGHT + y] = color;
-
-            // ceiling
-            color = ceilingData[idx];
-            color.r >>= 1;
-            color.g >>= 1;
-            color.b >>= 1;
-            pixels[x * HEIGHT + (HEIGHT - y - 1)] = color;
          }
       }
 
@@ -283,10 +273,13 @@ int main() {
          }
 
          // draw the lines
-         int lineHeight = HEIGHT / perpWallDist;
+         float inversePerp = 1.0f / perpWallDist;
+         int lineHeight = HEIGHT * inversePerp;
          float halfLineHeight = lineHeight * 0.5f;
-         int drawStart = fmaxf(-halfLineHeight + halfHeight, 0.0f);
-         int drawEnd = fminf(halfLineHeight + halfHeight, HEIGHT - 1);
+         float camZ = jump * inversePerp;
+
+         int drawStart = fmaxf(-halfLineHeight + halfHeight + pitch + camZ, 0.0f);
+         int drawEnd = fminf(halfLineHeight + halfHeight + pitch + camZ, HEIGHT - 1);
 
          // handle textures
          int texid = WORLD_MAP[mapX][mapY] - 1;
@@ -296,7 +289,7 @@ int main() {
          }
 
          float step = 1.0f * TEXTURE_SIZE / lineHeight;
-         float texpos = (drawStart - halfHeight + halfLineHeight) * step;
+         float texpos = (drawStart - pitch - camZ - halfHeight + halfLineHeight) * step;
          Color *pixelRow = &pixels[x * HEIGHT];
          Color *textureRow = &((Color*)texturemap[texid].data)[tx * TEXTURE_SIZE];
 
@@ -321,7 +314,7 @@ int main() {
          spriteOrder[i].index = i;
          spriteOrder[i].distance = x * x + y * y;
       }
-      sortSprites(spriteOrder, SPRITE_COUNT);
+      qsort(spriteOrder, SPRITE_COUNT, sizeof(SpriteOrder), comp);
 
       for (int i = 0; i < SPRITE_COUNT; i++) {
          Sprite sprite = sprites[spriteOrder[i].index];
@@ -334,11 +327,12 @@ int main() {
          float transformY = invDet * (-plane.y * spriteX + plane.x * spriteY);
 
          int spriteScreenX = halfWidth * (1 + transformX / transformY);
+         int moveScreen = pitch + jump / transformY;
          int spriteSize = fabsf(HEIGHT / transformY);
          int halfSpriteSize = spriteSize / 2;
 
-         int drawStartY = fmaxf(-halfSpriteSize + halfHeight, 0);
-         int drawEndY = fminf(halfSpriteSize + halfHeight, HEIGHT - 1);
+         int drawStartY = fmaxf(-halfSpriteSize + halfHeight + moveScreen, 0);
+         int drawEndY = fminf(halfSpriteSize + halfHeight + moveScreen, HEIGHT - 1);
          int drawStartX = fmaxf(-halfSpriteSize + spriteScreenX, 0);
          int drawEndX = fminf(halfSpriteSize + spriteScreenX, WIDTH - 1);
 
@@ -352,7 +346,7 @@ int main() {
 
             int tx = (stripe - halfScreenX) * inverseSpriteSize;
             for (int y = drawStartY; y <= drawEndY; ++y) {
-               int ty = (y - halfHeight + halfSpriteSize) * inverseSpriteSize;
+               int ty = (y - moveScreen - halfHeight + halfSpriteSize) * inverseSpriteSize;
                Color color = data[TEXTURE_SIZE * tx + ty];
                if (color.a == 255) pixels[stripe * HEIGHT + y] = color;
             }
