@@ -57,16 +57,16 @@ int main() {
    Vector2 direction = {-1.0f, 0.0f};
    Vector2 plane = {0.0f, 0.66f};
 
-   const int texSize = 2;
-   Color texturemap[8][4] = {
-      {RED, GREEN, BLUE, YELLOW},
-      {PURPLE, BLACK, BLACK, PURPLE},
-      {RED, WHITE, WHITE, RED},
-      {RED, ORANGE, YELLOW, ORANGE},
-      {PURPLE, PURPLE, BLUE, BLUE},
-      {BROWN, GRAY, BROWN, BROWN},
-      {YELLOW, YELLOW, WHITE, YELLOW},
-      {RED, GREEN, GREEN, RED},
+   const int texSize = 64;
+   Image texturemap[8] = {
+      LoadImage("assets/eagle.png"),
+      LoadImage("assets/bricks.png"),
+      LoadImage("assets/purplestone.png"),
+      LoadImage("assets/graystone.png"),
+      LoadImage("assets/bluestone.png"),
+      LoadImage("assets/mossystone.png"),
+      LoadImage("assets/planks.png"),
+      LoadImage("assets/cobblestone.png"),
    };
 
    // game loop
@@ -182,11 +182,12 @@ int main() {
 
          float step = 1.0f * texSize / lineHeight;
          float texpos = (drawStart - HEIGHT / 2.0f + lineHeight / 2.0f) * step;
+         Color *data = texturemap[texid].data;
 
          for (int y = drawStart; y < drawEnd; ++y) {
             int ty = (int)texpos & (texSize - 1);
             texpos += step;
-            Color color = texturemap[texid][ty * texSize + tx];
+            Color color = data[ty * texSize + tx];
             if (side == 1) {
                color.r *= 0.8f;
                color.g *= 0.8f;
@@ -199,6 +200,7 @@ int main() {
       BeginDrawing();
          UpdateTexture(canvasTexture, canvas.data);
          DrawTexturePro(canvasTexture, (Rectangle){0, 0, (float)WIDTH, (float)HEIGHT}, (Rectangle){0, 0, (float)GetScreenWidth(), (float)GetScreenHeight()}, (Vector2){0, 0}, 0, WHITE);
+         DrawFPS(0, 0);
       EndDrawing();
    }
 
