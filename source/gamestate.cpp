@@ -1,6 +1,5 @@
 #include "gamestate.hpp"
 #include <algorithm>
-#include <cstdio>
 
 // constants
 
@@ -88,17 +87,17 @@ GameState::GameState() {
       {10.5, 15.8,8},
    };
    level.textures = {
-      LoadImage("assets/eagle.png"),
-      LoadImage("assets/bricks.png"),
-      LoadImage("assets/purplestone.png"),
-      LoadImage("assets/graystone.png"),
-      LoadImage("assets/bluestone.png"),
-      LoadImage("assets/mossystone.png"),
-      LoadImage("assets/planks.png"),
-      LoadImage("assets/cobblestone.png"),
-      LoadImage("assets/barrel.png"),
-      LoadImage("assets/pillar.png"),
-      LoadImage("assets/lamp.png"),
+      loadRaycasterImage("assets/eagle.png"),
+      loadRaycasterImage("assets/bricks.png"),
+      loadRaycasterImage("assets/purplestone.png"),
+      loadRaycasterImage("assets/graystone.png"),
+      loadRaycasterImage("assets/bluestone.png"),
+      loadRaycasterImage("assets/mossystone.png"),
+      loadRaycasterImage("assets/planks.png"),
+      loadRaycasterImage("assets/cobblestone.png"),
+      loadRaycasterImage("assets/barrel.png"),
+      loadRaycasterImage("assets/pillar.png"),
+      loadRaycasterImage("assets/lamp.png"),
    };
 
    canvas = GenImageColor(HEIGHT, WIDTH, BLACK);
@@ -111,28 +110,6 @@ GameState::GameState() {
    velocity = {0.0f, 0.0f};
    direction = {-1.0f, 0.0f};
    plane = {0.0f, FOV};
-
-   // flip the textures by 90 degrees to improve cache friendliness. since the whole engine
-   // is handled vertically, it creates a lot of cache misses. This helps immensely
-   for (int i = 0; i < level.textures.size(); ++i) {
-      Color *data = (Color*)level.textures[i].data;
-      int width = level.textures[i].width;
-      int height = level.textures[i].height;
-
-      if (width != height) {
-         printf("ERROR: texture[%d]'s height and width must be the same.\n", i);
-         exit(EXIT_FAILURE);
-      }
-
-      for (int x = 0; x < width; ++x) {
-         for (int y = 0; y < x; ++y) {
-            Color a = data[width * x + y];
-            data[width * x + y] = data[width * y + x];
-            data[width * y + x] = a;
-         }
-      }
-   }
-
    DisableCursor();
 }
 
@@ -376,12 +353,6 @@ void GameState::update(float dt, float timerDt) {
          }
       }
    }
-}
-
-// adjust for screen size changes
-
-void GameState::screenSizeChanged(int width, int height) {
-
 }
 
 // render the game

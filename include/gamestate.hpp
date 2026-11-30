@@ -10,7 +10,6 @@ struct GameState: public State {
    // state functions
 
    void update(float dt, float timerDt) override;
-   void screenSizeChanged(int width, int height) override;
    void render() override;
    State *change() override;
 

@@ -19,3 +19,5 @@ struct Level {
    std::vector<Sprite> sprites;
    std::vector<Image> textures;
 };
+
+Image loadRaycasterImage(const char *path);
