@@ -6,7 +6,7 @@
 #define TARGET_FPS 30
 #define WIDTH 320
 #define HEIGHT 200
-#define UPSCALE_FACTOR 3
+#define UPSCALE_FACTOR 4
 
 #define FOV 0.7f
 #define MOVE_SPEED 5.0f

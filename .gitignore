@@ -3,3 +3,5 @@
 /.clangd
 /.cache
 /raycaster
+/raycasterc
+/build
