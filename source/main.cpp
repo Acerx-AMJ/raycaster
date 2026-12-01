@@ -4,12 +4,12 @@ constexpr int MIN_WIDTH = 800;
 constexpr int MIN_HEIGHT = 600;
 
 int main() {
-   SetConfigFlags(/* FLAG_VSYNC_HINT | */ FLAG_WINDOW_RESIZABLE | FLAG_WINDOW_MAXIMIZED);
+   SetTraceLogLevel(LOG_ERROR);
+   SetConfigFlags(FLAG_VSYNC_HINT | FLAG_WINDOW_RESIZABLE | FLAG_WINDOW_MAXIMIZED);
    InitWindow(MIN_WIDTH, MIN_HEIGHT, "Raycaster");
    SetWindowMinSize(MIN_WIDTH, MIN_HEIGHT);
    InitAudioDevice();
    SetExitKey(KEY_NULL);
-   SetTraceLogLevel(LOG_ERROR);
 
    State *current = new GameState();
 

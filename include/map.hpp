@@ -3,9 +3,10 @@
 #include <vector>
 
 struct RaycasterImage {
+   Image image;
    int width;
    int height;
-   Image image;
+   bool directional;
 };
 
 struct Sprite {
@@ -28,4 +29,4 @@ struct Level {
 
 constexpr int SIZE_AUTO = -1;
 
-RaycasterImage loadRaycasterImage(const char *path, int width = SIZE_AUTO, int height = SIZE_AUTO);
+RaycasterImage loadRaycasterImage(const char *path, int width = SIZE_AUTO, int height = SIZE_AUTO, bool directional = false);

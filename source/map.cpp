@@ -2,7 +2,7 @@
 #include <cstdio>
 #include <cstdlib>
 
-RaycasterImage loadRaycasterImage(const char *path, int width, int height) {
+RaycasterImage loadRaycasterImage(const char *path, int width, int height, bool directional) {
    Image image = LoadImage(path);
 
    // could not load the image
@@ -19,5 +19,5 @@ RaycasterImage loadRaycasterImage(const char *path, int width, int height) {
       printf("ERROR: texture's '%s' width (%d) and/or height (%d) is invalid. They both should be non-zero.\n", path, realWidth, realHeight);
       exit(EXIT_FAILURE);
    }
-   return {realWidth, realHeight, image};
+   return {image, realWidth, realHeight, directional};
 }

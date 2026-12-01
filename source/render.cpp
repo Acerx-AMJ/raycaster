@@ -185,6 +185,15 @@ void updateRenderEngine(RenderEngine &data, const Level &level, Vector2 player, 
       const int textureSize = spriteTexture.width;
       const int realTextureWidth = spriteTexture.image.width;
 
+      // handle directional sprites. supports only and only 8 angles. Because I said so
+      if (spriteTexture.directional) {
+         float dx = player.x - sprite.x;
+         float dy = player.y - sprite.y;
+         float angle = atan2(dy, dx) + PI;
+         int tpos = int(angle / (PI / 4.0f) + 0.5f) & 7;
+         spritePixels = &spritePixels[tpos * textureSize];
+      }
+
       const float spriteX = sprite.x - player.x;
       const float spriteY = sprite.y - player.y;
       const float invDet = 1.0f / (plane.x * direction.y - direction.x * plane.y);

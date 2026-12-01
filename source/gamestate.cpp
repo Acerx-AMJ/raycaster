@@ -90,7 +90,7 @@ GameState::GameState() {
       loadRaycasterImage("assets/barrel.png"),
       loadRaycasterImage("assets/pillar.png"),
       loadRaycasterImage("assets/lamp.png"),
-      loadRaycasterImage("assets/soldier.png", 64, 64)
+      loadRaycasterImage("assets/soldier.png", 64, 64, true)
    };
 
    initRenderEngine(engine, WIDTH, HEIGHT, level.sprites.size());
