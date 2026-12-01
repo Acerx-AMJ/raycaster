@@ -28,5 +28,4 @@ struct GameState: public State {
    Vector2 player = V2();
    Vector2 velocity = V2();
    Vector2 direction = V2();
-   Vector2 plane = V2();
 };

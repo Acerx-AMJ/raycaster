@@ -3,7 +3,7 @@
 // constants
 
 constexpr int WIDTH = 320;
-constexpr int HEIGHT = 200;
+constexpr int HEIGHT = 240;
 
 constexpr float FOV = 0.7f;
 constexpr float MOVE_SPEED = 5.0f;
@@ -95,7 +95,6 @@ GameState::GameState() {
    player = {22.0f, 11.5f};
    velocity = {0.0f, 0.0f};
    direction = {-1.0f, 0.0f};
-   plane = {0.0f, FOV};
    DisableCursor();
 }
 
@@ -122,7 +121,6 @@ void GameState::update(float dt, float timerDt) {
    if (IsCursorHidden() && (delta.x != 0.0f || delta.y != 0.0f)) {
       pitch = Clamp(pitch - delta.y * 0.2f * MOVE_SPEED, -200.0f, 200.0f);
       direction = Vector2Rotate(direction, delta.x * -0.001f * MOVE_SPEED);
-      plane = Vector2Rotate(plane, delta.x * -0.001f * MOVE_SPEED);
    }
 
    Vector2 right = {direction.y, -direction.x};
@@ -162,14 +160,14 @@ void GameState::update(float dt, float timerDt) {
    if (jump < 0.0f) jump = fminf(0.0f, jump + SLIDE_RECOVERY * dt);
 
    // handle raycaster render engine
-   updateRenderEngine(engine, level, player, direction, plane, pitch, jump, FOV);
+   updateRenderEngine(engine, level, player, direction, pitch, jump, FOV);
 }
 
 // render the game
 
 void GameState::render() {
    renderRenderEngine(engine);
-   DrawText(TextFormat("%.2f u/s", speed), 1, 1, 20.0f, WHITE);
+   DrawText(TextFormat("%.2f u/s %d FPS", speed, GetFPS()), 1, 1, 20.0f, WHITE);
 }
 
 // change state

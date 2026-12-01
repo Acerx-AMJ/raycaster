@@ -25,6 +25,7 @@ void State::updateStateLogic() {
 
 void State::renderStateLogic() {
    BeginDrawing();
+      ClearBackground(BLACK);
       render();
    EndDrawing();
 }
