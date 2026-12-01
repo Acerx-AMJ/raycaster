@@ -1,6 +1,6 @@
 #pragma once
 #include <SRU/util.hpp>
-#include "map.hpp"
+#include "render.hpp"
 #include "state.hpp"
 
 struct GameState: public State {
@@ -16,11 +16,7 @@ struct GameState: public State {
    // members
 
    Level level;
-   Image canvas;
-   Texture canvasTexture;
-   Color *pixels = nullptr;
-   std::vector<float> zbuffer;
-   std::vector<SpriteOrder> spriteOrder;
+   RenderEngine engine;
 
    float pitch = 0.0f;
    float jump = 0.0f;
