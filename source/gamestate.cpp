@@ -66,6 +66,7 @@ GameState::GameState() {
       {18.5, 10.5, 9},
       {18.5, 11.5, 9},
       {18.5, 12.5, 9},
+      {22.5, 11.5, 11},
 
       // barrels
       {21.5, 1.5, 8},
@@ -89,6 +90,7 @@ GameState::GameState() {
       loadRaycasterImage("assets/barrel.png"),
       loadRaycasterImage("assets/pillar.png"),
       loadRaycasterImage("assets/lamp.png"),
+      loadRaycasterImage("assets/soldier.png", 64, 64)
    };
 
    initRenderEngine(engine, WIDTH, HEIGHT, level.sprites.size());
@@ -101,8 +103,8 @@ GameState::GameState() {
 // destructor
 
 GameState::~GameState() {
-   for (const Image &texture: level.textures) {
-      UnloadImage(texture);
+   for (const RaycasterImage &texture: level.textures) {
+      UnloadImage(texture.image);
    }
    cleanRenderEngine(engine);
    EnableCursor();

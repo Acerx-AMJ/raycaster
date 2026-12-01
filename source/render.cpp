@@ -27,7 +27,7 @@ constexpr inline void calculateRaycastStep(float raydir, float delta, float play
 // render engine
 
 void initRenderEngine(RenderEngine &data, int width, int height, size_t spriteCount) {
-   data.canvas = GenImageColor(height, width, BLACK);
+   data.canvas = GenImageColor(width, height, BLACK);
    data.canvasTexture = LoadTextureFromImage(data.canvas);
    data.pixels = (Color*)data.canvas.data;
    data.zbuffer.resize(width);
@@ -41,8 +41,8 @@ void cleanRenderEngine(RenderEngine &data) {
 
 void updateRenderEngine(RenderEngine &data, const Level &level, Vector2 player, Vector2 direction, float pitch, float jump, float fov) {
    const Vector2 plane = V2(direction.y, -direction.x) * fov;
-   const int height = data.canvas.width; // I know, it's a little confusing but for
-   const int width = data.canvas.height; // performance reasons, the engine flips them
+   const int width = data.canvas.width;
+   const int height = data.canvas.height;
    const float halfHeight = height * 0.5f;
    const float halfWidth = width * 0.5f;
    const float inverseWidth = 1.0f / width;
@@ -54,11 +54,11 @@ void updateRenderEngine(RenderEngine &data, const Level &level, Vector2 player, 
    const float raydirx1 = direction.x + plane.x;
    const float raydiry1 = direction.y + plane.y;
 
-   const Image &floorData = level.textures[level.floor];
-   const Image &ceilingData = level.textures[level.ceiling];
+   const RaycasterImage &floorData = level.textures[level.floor];
+   const RaycasterImage &ceilingData = level.textures[level.ceiling];
 
-   const Color *floorPixels = (Color*)floorData.data;
-   const Color *ceilingPixels = (Color*)ceilingData.data;
+   const Color *floorPixels = (Color*)floorData.image.data;
+   const Color *ceilingPixels = (Color*)ceilingData.image.data;
    const int floorTextureSize = floorData.width;
    const int ceilingTextureSize = ceilingData.width;
 
@@ -84,15 +84,16 @@ void updateRenderEngine(RenderEngine &data, const Level &level, Vector2 player, 
       float floorX = player.x + rowDistance * raydirx0;
       float floorY = player.y + rowDistance * raydiry0;
 
+      const int row = y * width;
       for (int x = 0; x < width; ++x, floorX += floorStepX, floorY += floorStepY) {
          const int tx = clampTextureSize(textureSize * decimal(floorX), textureSize);
          const int ty = clampTextureSize(textureSize * decimal(floorY), textureSize);
 
-         Color color = pixels[textureSize * ty + tx];
+         Color color = pixels[textureSize * tx + ty];
          color.r >>= 1;
          color.g >>= 1;
          color.b >>= 1;
-         data.pixels[x * height + y] = color;
+         data.pixels[row + x] = color;
       }
    }
 
@@ -143,7 +144,8 @@ void updateRenderEngine(RenderEngine &data, const Level &level, Vector2 player, 
       const int drawStart = fmaxf(-halfLineHeight + halfHeight + pitch + camZ, 0.0f);
       const int drawEnd = fminf(halfLineHeight + halfHeight + pitch + camZ, height);
 
-      const Image &texture = level.textures[level.map[mapX][mapY] - 1];
+      const RaycasterImage &texture = level.textures[level.map[mapX][mapY] - 1];
+      const Color *texturePixels = (Color*)texture.image.data;
       const int textureSize = texture.width;
 
       int tx = wallx * textureSize;
@@ -153,17 +155,16 @@ void updateRenderEngine(RenderEngine &data, const Level &level, Vector2 player, 
 
       const float step = 1.0f * textureSize / lineHeight;
       float texpos = (drawStart - pitch - camZ - halfHeight + halfLineHeight) * step;
-      const Color *textureRow = &((Color*)texture.data)[tx * textureSize];
-      Color *pixelRow = &data.pixels[x * height];
 
       for (int y = drawStart; y < drawEnd; ++y, texpos += step) {
-         Color color = textureRow[clampTextureSize(texpos, textureSize)];
+         const int ty = clampTextureSize(texpos, textureSize);
+         Color color = texturePixels[textureSize * ty + tx];
          if (side == 1) {
             color.r >>= 1;
             color.g >>= 1;
             color.b >>= 1;
          }
-         pixelRow[y] = color;
+         data.pixels[y * width + x] = color;
       }
       data.zbuffer[x] = perpWallDist;
    }
@@ -179,9 +180,10 @@ void updateRenderEngine(RenderEngine &data, const Level &level, Vector2 player, 
 
    for (size_t i = 0; i < level.sprites.size(); i++) {
       const Sprite &sprite = level.sprites[data.spriteOrder[i].index];
-      const Image &spriteTexture = level.textures[sprite.texture];
-      const Color *spritePixels = (Color*)spriteTexture.data;
+      const RaycasterImage &spriteTexture = level.textures[sprite.texture];
+      const Color *spritePixels = (Color*)spriteTexture.image.data;
       const int textureSize = spriteTexture.width;
+      const int realTextureWidth = spriteTexture.image.width;
 
       const float spriteX = sprite.x - player.x;
       const float spriteY = sprite.y - player.y;
@@ -202,16 +204,16 @@ void updateRenderEngine(RenderEngine &data, const Level &level, Vector2 player, 
       const float inverseSpriteSize = textureSize * 1.0f / spriteSize;
       const int halfScreenX = -halfSpriteSize + spriteScreenX;
 
-      for (int stripe = drawStartX; stripe < drawEndX; ++stripe) {
-         if (stripe < 0 || stripe >= width || transformY <= 0.0f || transformY >= data.zbuffer[stripe]) {
+      for (int x = drawStartX; x < drawEndX; ++x) {
+         if (x < 0 || x >= width || transformY <= 0.0f || transformY >= data.zbuffer[x]) {
             continue;
          }
 
-         const int tx = (stripe - halfScreenX) * inverseSpriteSize;
+         const int tx = (x - halfScreenX) * inverseSpriteSize;
          for (int y = drawStartY; y < drawEndY; ++y) {
             const int ty = (y - moveScreen - halfHeight + halfSpriteSize) * inverseSpriteSize;
-            const Color color = spritePixels[textureSize * tx + ty];
-            if (color.a == 255) data.pixels[stripe * height + y] = color;
+            const Color color = spritePixels[realTextureWidth * ty + tx];
+            if (color.a == 255) data.pixels[y * width + x] = color;
          }
       }
    }
@@ -219,18 +221,14 @@ void updateRenderEngine(RenderEngine &data, const Level &level, Vector2 player, 
 
 void renderRenderEngine(const RenderEngine &data) {
    const Vector2 window = getWindowSize();
+   const Vector2 canvas = V2(data.canvas.width, data.canvas.height);
+   const float scale = fminf(window.x / canvas.x, window.y / canvas.y);
 
-   // data.canvas.width and data.canvas.height are swapped because of performance
-   // reasons. and yes, renderSize calculation is correct. the two must be swapped
-   // again because we rotate the canvas by -90 degrees
-   const float scale = fminf(window.x / data.canvas.height, window.y / data.canvas.width);
-   const Vector2 renderSize = V2(data.canvas.width, data.canvas.height) * scale;
-
-   // we negate width as we rotate counter-clockwise, which makes the whole canvas
-   // flip upside down. Raylib handles negative srcrec internally
-   const Rectangle srcrec = R4(0, 0, -data.canvas.width, data.canvas.height);
+   const Vector2 renderSize = canvas * scale;
+   const Vector2 origin = renderSize * 0.5f;
+   const Rectangle srcrec = R4(V2(), canvas);
    const Rectangle dstrec = R4(getWindowCenter(), renderSize);
 
    UpdateTexture(data.canvasTexture, data.canvas.data);
-   DrawTexturePro(data.canvasTexture, srcrec, dstrec, getOrigin(renderSize), -90.0f, WHITE);
+   DrawTexturePro(data.canvasTexture, srcrec, dstrec, origin, 0.0f, WHITE);
 }

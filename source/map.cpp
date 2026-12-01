@@ -2,7 +2,7 @@
 #include <cstdio>
 #include <cstdlib>
 
-Image loadRaycasterImage(const char *path) {
+RaycasterImage loadRaycasterImage(const char *path, int width, int height) {
    Image image = LoadImage(path);
 
    // could not load the image
@@ -11,24 +11,13 @@ Image loadRaycasterImage(const char *path) {
       exit(EXIT_FAILURE);
    }
 
-   Color *data = (Color*)image.data;
-   int width = image.width;
-   int height = image.height;
+   const int realWidth = (width == SIZE_AUTO ? image.width : width);
+   const int realHeight = (height == SIZE_AUTO ? image.height : height);
 
-   // the renderer can only support cubic textures. It could support rectangular
-   // textures but I don't see the point of rendering stretched images.
-   if (width != height) {
-      printf("ERROR: texture's '%s' height and width must be the same.\n", path);
+   // don't allow negative texture sizes
+   if (realWidth <= 0 || realHeight <= 0) {
+      printf("ERROR: texture's '%s' width (%d) and/or height (%d) is invalid. They both should be non-zero.\n", path, realWidth, realHeight);
       exit(EXIT_FAILURE);
    }
-
-   // flip the textures by 90 degrees to improve cache friendliness. since the whole engine
-   // is handled vertically, it creates a lot of cache misses. This should help immensely
-   for (int x = 0; x < width; ++x) {
-      int offset = width * x;
-      for (int y = 0; y < x; ++y) {
-         std::swap(data[offset + y], data[width * y + x]);
-      }
-   }
-   return image;
+   return {realWidth, realHeight, image};
 }

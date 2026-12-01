@@ -2,6 +2,12 @@
 #include <raylib.h>
 #include <vector>
 
+struct RaycasterImage {
+   int width;
+   int height;
+   Image image;
+};
+
 struct Sprite {
    float x, y;
    int texture;
@@ -17,7 +23,9 @@ struct Level {
    int floor, ceiling;
    std::vector<std::vector<int>> map;
    std::vector<Sprite> sprites;
-   std::vector<Image> textures;
+   std::vector<RaycasterImage> textures;
 };
 
-Image loadRaycasterImage(const char *path);
+constexpr int SIZE_AUTO = -1;
+
+RaycasterImage loadRaycasterImage(const char *path, int width = SIZE_AUTO, int height = SIZE_AUTO);
