@@ -5,23 +5,17 @@
 
 // helpers
 
-constexpr inline float decimal(float x) {
+static constexpr inline float decimal(float x) {
    return x - floorf(x);
 }
 
-constexpr inline int clampTextureSize(int tpos, int textureSize) {
+static constexpr inline int clampTextureSize(int tpos, int textureSize) {
    return (tpos < 0 ? 0 : tpos >= textureSize ? textureSize - 1 : tpos);
 }
 
-constexpr inline void calculateRaycastStep(float raydir, float delta, float player, int map, int &step, float &sideDist) {
-   if (raydir < 0.0f) {
-      step = -1;
-      sideDist = (player - map) * delta;
-   }
-   else {
-      step = 1;
-      sideDist = (map + 1.0f - player) * delta;
-   }
+static constexpr inline void calculateRaycastStep(float raydir, float delta, float player, int map, int &step, float &sideDist) {
+   if (raydir < 0.0f) { step = -1; sideDist = (player - map) * delta; }
+   else { step = 1; sideDist = (map + 1.0f - player) * delta; }
 }
 
 // render engine
@@ -43,6 +37,7 @@ void updateRenderEngine(RenderEngine &data, const Level &level, Vector2 player, 
    const Vector2 plane = V2(direction.y, -direction.x) * fov;
    const int width = data.canvas.width;
    const int height = data.canvas.height;
+
    const float halfHeight = height * 0.5f;
    const float halfWidth = width * 0.5f;
    const float inverseWidth = 1.0f / width;
@@ -53,6 +48,7 @@ void updateRenderEngine(RenderEngine &data, const Level &level, Vector2 player, 
    const float raydiry0 = direction.y - plane.y;
    const float raydirx1 = direction.x + plane.x;
    const float raydiry1 = direction.y + plane.y;
+   const float invDet = 1.0f / (plane.x * direction.y - direction.x * plane.y);
 
    const RaycasterImage &floorData = level.textures[level.floor];
    const RaycasterImage &ceilingData = level.textures[level.ceiling];
@@ -194,13 +190,13 @@ void updateRenderEngine(RenderEngine &data, const Level &level, Vector2 player, 
 
       const float spriteX = sprite.x - player.x;
       const float spriteY = sprite.y - player.y;
-      const float invDet = 1.0f / (plane.x * direction.y - direction.x * plane.y);
       const float transformX = invDet * (direction.y * spriteX - direction.x * spriteY);
       const float transformY = invDet * (-plane.y * spriteX + plane.x * spriteY);
+      const float inverseTransformY = 1.0f / transformY;
 
-      const int spriteScreenX = halfWidth * (1 + transformX / transformY);
-      const int moveScreen = pitch + jump / transformY;
-      const int spriteSize = fabsf(focal / transformY);
+      const int spriteScreenX = halfWidth * (1 + transformX * inverseTransformY);
+      const int moveScreen = pitch + jump * inverseTransformY;
+      const int spriteSize = fabsf(focal * inverseTransformY);
       const int halfSpriteSize = spriteSize / 2;
 
       const int drawStartY = fmaxf(-halfSpriteSize + halfHeight + moveScreen, 0);
