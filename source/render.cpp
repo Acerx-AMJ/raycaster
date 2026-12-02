@@ -187,9 +187,7 @@ void updateRenderEngine(RenderEngine &data, const Level &level, Vector2 player, 
 
       // handle directional sprites. supports only and only 8 angles. Because I said so
       if (spriteTexture.directional) {
-         float dx = player.x - sprite.x;
-         float dy = player.y - sprite.y;
-         float angle = atan2(dy, dx) + PI;
+         float angle = atan2(player.y - sprite.y, player.x - sprite.x) + PI;
          int tpos = int(angle / (PI / 4.0f) + 0.5f) & 7;
          spritePixels = &spritePixels[tpos * textureSize];
       }

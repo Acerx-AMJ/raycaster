@@ -17,6 +17,7 @@ constexpr float SLIDE_RECOVERY = 50.0f;
 constexpr float SLIDE_HEIGHT = -50.0f;
 constexpr float HEIGHT_SPEED_CHANGE = 90.0f;
 constexpr float SLIDE_TIME = 1.0f;
+constexpr float PLAYER_SIZE = 0.33f;
 
 // constructor
 
@@ -141,9 +142,40 @@ void GameState::update(float dt, float timerDt) {
    Vector2 target = Vector2Scale(velocity, dt);
    Vector2 oldPlayer = player;
 
-   if (!level.map[(int)(player.x + target.x)][(int)player.y]) player.x += target.x;
-   if (!level.map[(int)player.x][(int)(player.y + target.y)]) player.y += target.y;
+   // collision detection
+   const float halfSize = PLAYER_SIZE * 0.5f;
+   player.y += target.y;
+   player.y = Clamp(player.y, halfSize, level.height - halfSize);
 
+   int x0 = Clamp(floorf(player.x - halfSize), 0, level.width);
+   int y0 = Clamp(floorf(player.y - halfSize), 0, level.height);
+   int x1 = Clamp(floorf(player.x + halfSize) + 1, 0, level.width);
+   int y1 = Clamp(floorf(player.y + halfSize) + 1, 0, level.height);
+
+   for (int x = x0; x < x1; ++x) {
+      for (int y = y0; y < y1; ++y) {
+         if (target.y == 0.0f || level.map[x][y] == 0 || !CheckCollisionRecs(R4(player - V2(halfSize), V2(PLAYER_SIZE)), R4(x, y, 1, 1))) continue;
+         player.y = (target.y > 0.0f ? y - halfSize : y + 1.0f + halfSize);
+      }
+   }
+
+   player.x += target.x;
+   player.x = Clamp(player.x, halfSize, level.width - halfSize);
+
+   // recalculate the values since the player position has changed
+   x0 = Clamp(floorf(player.x - halfSize), 0, level.width);
+   y0 = Clamp(floorf(player.y - halfSize), 0, level.height);
+   x1 = Clamp(floorf(player.x + halfSize) + 1, 0, level.width);
+   y1 = Clamp(floorf(player.y + halfSize) + 1, 0, level.height);
+
+   for (int x = x0; x < x1; ++x) {
+      for (int y = y0; y < y1; ++y) {
+         if (target.x == 0.0f || level.map[x][y] == 0 || !CheckCollisionRecs(R4(player - V2(halfSize), V2(PLAYER_SIZE)), R4(x, y, 1, 1))) continue;
+         player.x = (target.x > 0.0f ? x - halfSize : x + 1.0f + halfSize);
+      }
+   }
+
+   // jumping and sliding
    if (IsKeyPressed(KEY_SPACE) && jump <= 0.0f) jump = JUMP_HEIGHT;
    if (IsKeyDown(KEY_C) && jump <= 0.0f && speed >= 0.5f && !slideCooldown && Vector2Length(Vector2Subtract(player, oldPlayer)) >= dt && IsKeyDown(KEY_W) && !IsKeyDown(KEY_S)) {
       slideTimer += dt;
