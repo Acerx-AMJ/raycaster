@@ -1,7 +1,9 @@
 # Raycaster
-There are three variants - the original single-file raycaster written in C [(main.c)](main.c), really short version [(shorter.c)](shorter.c) and the C++ rewrite with more features.
+There are two projects in one here - the small C files in the `raycasterc` directory and the C++ version in the `source` and `include` directories.
 
 ![Screenshot of the C version](assets/screenshot.png)
+
+For the C version: main.c - regular raycaster, shorter.c - shortened version (movement differs), golf.c - smallest possible raycaster that supports everything shorter.c does.
 
 ## Keybinds
 - Mouse - look around
@@ -22,9 +24,9 @@ The executable will be located in `build/raycaster`.
 
 The C version depends on Raylib. Here's an example on how to build on Linux (libraries might differ):
 ```bash
-gcc main.c -o raycaster -O2 -lraylib -lGL -lm -lpthread -ldl -lrt -lX11
+gcc raycasterc/main.c -o raycaster -O2 -lraylib -lGL -lm -lpthread -ldl -lrt -lX11
 ```
-And the same goes for the shorter version.
+And the same goes for the shorter and golf version.
 
 ## Credits
 This project was made by Daniel Vishnevsky and is licensed under MIT License.

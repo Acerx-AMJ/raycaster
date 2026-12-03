@@ -42,8 +42,8 @@ int main() {
          float fx = player.x + rdist * (dir.x - plane.x), fy = player.y + rdist * (dir.y - plane.y);
          for (int x = 0; x < WIDTH; x++, fx += stepx, fy += stepy) {
             int idx = TEXSIZE * ((int)(TEXSIZE * (fx - floorf(fx))) & (TEXSIZE - 1)) + ((int)(TEXSIZE * (fy - floorf(fy))) & (TEXSIZE - 1));
-            Color c = ((Color*)(y > HEIGHT/2.0f ? tex[3].data : tex[6].data))[idx];
-            ((Color*)c.data)[x * HEIGHT + y] = (Color){c.r >> 1, c.g >> 1, c.b >> 1, c.a};
+            Color d = ((Color*)(y > HEIGHT/2.0f ? tex[3].data : tex[6].data))[idx];
+            ((Color*)c.data)[x * HEIGHT + y] = (Color){d.r >> 1, d.g >> 1, d.b >> 1, d.a};
          }
       }
 
@@ -67,8 +67,8 @@ int main() {
          int tx = ((side == 0 && rdirx > 0.0f) || (side == 1 && rdiry < 0.0f) ? TEXSIZE - (wallx - floorf(wallx)) * TEXSIZE - 1 : (wallx - floorf(wallx)) * TEXSIZE);
          float step = 1.0f * TEXSIZE / lineh, texpos = (start - HEIGHT/2.0f + lineh * 0.5f) * step;
          for (int y = start; y < end; ++y, texpos += step) {
-            Color c = ((Color*)tex[map[mapx][mapy] - 1].data)[((int)texpos & (TEXSIZE - 1)) * TEXSIZE + tx];
-            ((Color*)c.data)[x * HEIGHT + y] = (side == 1 ? (Color){c.r >> 1, c.g >> 1, c.b >> 1, c.a} : c);
+            Color d = ((Color*)tex[map[mapx][mapy] - 1].data)[((int)texpos & (TEXSIZE - 1)) * TEXSIZE + tx];
+            ((Color*)c.data)[x * HEIGHT + y] = (side == 1 ? (Color){d.r >> 1, d.g >> 1, d.b >> 1, d.a} : d);
          }
          zbuffer[x] = distw;
       }
