@@ -1,5 +1,5 @@
 # Raycaster
-There are two variants - the original single-file raycaster written in C [(main.c)](main.c) and the C++ rewrite with more features.
+There are three variants - the original single-file raycaster written in C [(main.c)](main.c), really short version [(shorter.c)](shorter.c) and the C++ rewrite with more features.
 
 ![Screenshot of the C version](assets/screenshot.png)
 
@@ -24,6 +24,7 @@ The C version depends on Raylib. Here's an example on how to build on Linux (lib
 ```bash
 gcc main.c -o raycaster -O2 -lraylib -lGL -lm -lpthread -ldl -lrt -lX11
 ```
+And the same goes for the shorter version.
 
 ## Credits
 This project was made by Daniel Vishnevsky and is licensed under MIT License.
