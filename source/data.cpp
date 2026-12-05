@@ -1,5 +1,6 @@
 #include "data.hpp"
 #include <SRU/file.hpp>
+#include <SRU/util.hpp>
 #include <filesystem>
 
 static std::vector<RaycasterImage> images;
@@ -87,63 +88,111 @@ const RaycasterImage &getImage(int i) {
 // load levels
 
 Level loadLevel(const std::string &name) {
+   std::string path = "data/" + name;
+   std::error_code ec;
+   if (!std::filesystem::exists(path) || ec.value()) {
+      printf("ERROR: level '%s' does not exist.\n", path.c_str());
+      exit(EXIT_FAILURE);
+   }
+
+   std::unordered_map<std::string, std::string> data = getKeyValuePairFromFile(path);
    Level level;
-   level.width = 24;
-   level.height = 24;
-   level.floor = 3;
-   level.ceiling = 6;
-   level.map = {
-      {8,8,8,8,8,8,8,8,8,8,8,4,4,6,4,4,6,4,6,4,4,4,6,4},
-      {8,0,0,0,0,0,0,0,0,0,8,4,0,0,0,0,0,0,0,0,0,0,0,4},
-      {8,0,3,3,0,0,0,0,0,8,8,4,0,0,0,0,0,0,0,0,0,0,0,6},
-      {8,0,0,3,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,6},
-      {8,0,3,3,0,0,0,0,0,8,8,4,0,0,0,0,0,0,0,0,0,0,0,4},
-      {8,0,0,0,0,0,0,0,0,0,8,4,0,0,0,0,0,6,6,6,0,6,4,6},
-      {8,8,8,8,0,8,8,8,8,8,8,4,4,4,4,4,4,6,0,0,0,0,0,6},
-      {7,7,7,7,0,7,7,7,7,0,8,0,8,0,8,0,8,4,0,4,0,6,0,6},
-      {7,7,0,0,0,0,0,0,7,8,0,8,0,8,0,8,8,6,0,0,0,0,0,6},
-      {7,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,8,6,0,0,0,0,0,4},
-      {7,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,8,6,0,6,0,6,0,6},
-      {7,7,0,0,0,0,0,0,7,8,0,8,0,8,0,8,8,6,4,6,0,6,6,6},
-      {7,7,7,7,0,7,7,7,7,8,8,4,0,6,8,4,8,3,3,3,0,3,3,3},
-      {2,2,2,2,0,2,2,2,2,4,6,4,0,0,6,0,6,3,0,0,0,0,0,3},
-      {2,2,0,0,0,0,0,2,2,4,0,0,0,0,0,0,4,3,0,0,0,0,0,3},
-      {2,0,0,0,0,0,0,0,2,4,0,0,0,0,0,0,4,3,0,0,0,0,0,3},
-      {1,0,0,0,0,0,0,0,1,4,4,4,4,4,6,0,6,3,3,0,0,0,3,3},
-      {2,0,0,0,0,0,0,0,2,2,2,1,2,2,2,6,6,0,0,5,0,5,0,5},
-      {2,2,0,0,0,0,0,2,2,2,0,0,0,2,2,0,5,0,5,0,0,0,5,5},
-      {2,0,0,0,0,0,0,0,2,0,0,0,0,0,2,5,0,5,0,5,0,5,0,5},
-      {1,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,5},
-      {2,0,0,0,0,0,0,0,2,0,0,0,0,0,2,5,0,5,0,5,0,5,0,5},
-      {2,2,0,0,0,0,0,2,2,2,0,0,0,2,2,0,5,0,5,0,0,0,5,5},
-      {2,2,2,2,1,2,2,2,2,2,2,1,2,2,2,5,5,5,5,5,5,5,5,5}
-   };
-   level.sprites = {
-      // green lights
-      {20.5, 11.5, 10},
-      {18.5,4.5, 10},
-      {10.0,4.5, 10},
-      {10.0,12.5,10},
-      {3.5, 6.5, 10},
-      {3.5, 20.5,10},
-      {3.5, 14.5,10},
-      {14.5,20.5,10},
+   level.playerPos = V2();
+   level.playerDir = V2();
 
-      // pillars
-      {18.5, 10.5, 9},
-      {18.5, 11.5, 9},
-      {18.5, 12.5, 9},
-      {22.5, 11.5, 11},
+   auto width = data.find("width");
+   auto height = data.find("height");
+   auto floor = data.find("floor");
+   auto ceiling = data.find("ceiling");
+   auto map = data.find("map");
+   auto end = data.end();
+   if (width == end || height == end || floor == end || ceiling == end || map == end) {
+      printf("ERROR: level '%s' is missing one or more of the required attributes: width, height, floor, ceiling, map.\n", path.c_str());
+      exit(EXIT_FAILURE);
+   }
 
-      // barrels
-      {21.5, 1.5, 8},
-      {15.5, 1.5, 8},
-      {16.0, 1.8, 8},
-      {16.2, 1.2, 8},
-      {3.5,  2.5, 8},
-      {9.5, 15.5, 8},
-      {10.0, 15.1,8},
-      {10.5, 15.8,8},
-   };
+   int imgCount = images.size();
+   bool ok = true, ok2 = true;
+
+   level.width = getIntValue(width->second, &ok);
+   if (!ok || level.width <= 0 || level.width > 512) {
+      printf("ERROR: level '%s' is malformed: width is supposed to be an integer in range [1, 512].\n", path.c_str());
+      exit(EXIT_FAILURE);
+   }
+
+   level.height = getIntValue(height->second, &ok);
+   if (!ok || level.height <= 0 || level.height > 512) {
+      printf("ERROR: level '%s' is malformed: height is supposed to be an integer in range [1, 512].\n", path.c_str());
+      exit(EXIT_FAILURE);
+   }
+
+   level.floor = getIntValue(floor->second, &ok) - 1;
+   if (!ok || level.floor < 0 || level.floor >= imgCount || images[level.floor].sprite) {
+      printf("ERROR: level '%s' is malformed: floor is supposed to be an integer in range [1, %d] and must not be a sprite.\n", path.c_str(), imgCount);
+      exit(EXIT_FAILURE);
+   }
+
+   level.ceiling = getIntValue(ceiling->second, &ok) - 1;
+   if (!ok || level.ceiling < 0 || level.ceiling >= imgCount || images[level.ceiling].sprite) {
+      printf("ERROR: level '%s' is malformed: ceiling is supposed to be an integer in range [1, %d] and must not be a sprite.\n", path.c_str(), imgCount);
+      exit(EXIT_FAILURE);
+   }
+
+   level.map = getIntArrayValue(map->second, ',', &ok);
+   if (!ok || (int)level.map.size() != level.width * level.height) {
+      printf("ERROR: level '%s' is malformed: map is supposed to be an array of integers of size %d.\n", path.c_str(), level.width * level.height);
+      exit(EXIT_FAILURE);
+   }
+
+   for (int i: level.map) {
+      if (i < 0 || i > imgCount || (i != 0 && images[i-1].sprite)) {
+         printf("ERROR: level '%s' is malformed: map should only contain integers in range [0, %d] and must not be a sprite.\n", path.c_str(), imgCount);
+         exit(EXIT_FAILURE);
+      }
+   }
+
+   if (auto it = data.find("sprites"); it != end) {
+      std::vector<std::string> lines = getArrayValue(it->second);
+      level.sprites.reserve(lines.size());
+
+      for (const std::string &line: lines) {
+         std::vector<std::string> data = getArrayValue(line, ';');
+         if (data.size() != 3) {
+            printf("ERROR: level '%s' is malformed: sprites should contain arrays of size 3.\n", path.c_str());
+            exit(EXIT_FAILURE);
+         }
+
+         Sprite sprite;
+         sprite.x = getFloatValue(data[0], &ok);
+         sprite.y = getFloatValue(data[1], &ok2);
+         if (!ok || sprite.x < 0.0f || sprite.x > level.width || !ok2 || sprite.y < 0.0f || sprite.y > level.height) {
+            printf("ERROR: level '%s' is malformed: sprites position should be floats and be located inside of the map.\n", path.c_str());
+            exit(EXIT_FAILURE);
+         }
+
+         sprite.texture = getIntValue(data[2], &ok) - 1;
+         if (!ok || sprite.texture < 0 || sprite.texture >= imgCount || !images[sprite.texture].sprite) {
+            printf("ERROR: level '%s' is malformed: sprites texture should be an integer in range [1, %d] and must be a sprite.\n", path.c_str(), imgCount);
+            exit(EXIT_FAILURE);
+         }
+         level.sprites.push_back(sprite);
+      }
+   }
+
+   if (auto it = data.find("playerpos"); it != end) {
+      level.playerPos = getV2Value(it->second, ',', &ok);
+      if (!ok || level.playerPos.x < 0.0f || level.playerPos.x > level.width || level.playerPos.y < 0.0f || level.playerPos.y > level.height) {
+         printf("ERROR: level '%s' is malformed: player position should be a vector2 and be located inside of the map.\n", path.c_str());
+         exit(EXIT_FAILURE);
+      }
+   }
+
+   if (auto it = data.find("playerdir"); it != end) {
+      level.playerDir = Vector2Normalize(getV2Value(it->second, ',', &ok));
+      if (!ok) {
+         printf("ERROR: level '%s' is malformed: player direction should be a vector2.\n", path.c_str());
+         exit(EXIT_FAILURE);
+      }
+   }
    return level;
 }

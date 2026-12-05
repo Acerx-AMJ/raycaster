@@ -121,7 +121,7 @@ void updateRenderEngine(RenderEngine &data, const Level &level, Vector2 player, 
             side = 1;
          }
       }
-      while (level.map[mapX][mapY] == 0);
+      while (level.map[mapX * level.height + mapY] == 0);
 
       if (side == 0) {
          perpWallDist = sideDistX - deltax;
@@ -141,7 +141,7 @@ void updateRenderEngine(RenderEngine &data, const Level &level, Vector2 player, 
       const int drawStart = fmaxf(-halfLineHeight + halfHeight + pitch + camZ, 0.0f);
       const int drawEnd = fminf(halfLineHeight + halfHeight + pitch + camZ, height);
 
-      const RaycasterImage &texture = getImage(level.map[mapX][mapY] - 1);
+      const RaycasterImage &texture = getImage(level.map[mapX * level.height + mapY] - 1);
       const uint32_t *texturePixels = (uint32_t*)texture.image.data;
       const int tsize = texture.width;
 

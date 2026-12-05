@@ -24,7 +24,8 @@ struct SpriteOrder {
 struct Level {
    int width, height;
    int floor, ceiling;
-   std::vector<std::vector<int>> map;
+   Vector2 playerPos, playerDir;
+   std::vector<int> map;
    std::vector<Sprite> sprites;
 };
 

@@ -24,9 +24,9 @@ constexpr float PLAYER_SIZE = 0.33f;
 GameState::GameState() {
    level = loadLevel("level1");
    initRenderEngine(engine, WIDTH, HEIGHT, level.sprites.size());
-   player = {22.0f, 11.5f};
-   velocity = {0.0f, 0.0f};
-   direction = {-1.0f, 0.0f};
+   player = level.playerPos;
+   direction = level.playerDir;
+   velocity = V2();
    DisableCursor();
 }
 
@@ -43,9 +43,8 @@ void GameState::update(float dt, float timerDt) {
    // update controls
    Vector2 delta = GetMouseDelta();
 
-   if (IsKeyPressed(KEY_ESCAPE)) {
-      IsCursorHidden() ? EnableCursor() : DisableCursor();
-   }
+   if (IsKeyPressed(KEY_ESCAPE)) IsCursorHidden() ? EnableCursor() : DisableCursor();
+   if (IsMouseButtonPressed(MOUSE_BUTTON_LEFT) && !IsCursorHidden()) DisableCursor();
 
    if (IsCursorHidden() && (delta.x != 0.0f || delta.y != 0.0f)) {
       pitch = Clamp(pitch - delta.y * 0.2f * MOVE_SPEED, -200.0f, 200.0f);
@@ -82,7 +81,7 @@ void GameState::update(float dt, float timerDt) {
 
    for (int x = x0; x < x1; ++x) {
       for (int y = y0; y < y1; ++y) {
-         if (target.y == 0.0f || level.map[x][y] == 0 || !CheckCollisionRecs(R4(player - V2(halfSize), V2(PLAYER_SIZE)), R4(x, y, 1, 1))) continue;
+         if (target.y == 0.0f || level.map[x * level.height + y] == 0 || !CheckCollisionRecs(R4(player - V2(halfSize), V2(PLAYER_SIZE)), R4(x, y, 1, 1))) continue;
          player.y = (target.y > 0.0f ? y - halfSize - epsilon : y + 1.0f + halfSize + epsilon);
       }
    }
@@ -98,7 +97,7 @@ void GameState::update(float dt, float timerDt) {
 
    for (int x = x0; x < x1; ++x) {
       for (int y = y0; y < y1; ++y) {
-         if (target.x == 0.0f || level.map[x][y] == 0 || !CheckCollisionRecs(R4(player - V2(halfSize), V2(PLAYER_SIZE)), R4(x, y, 1, 1))) continue;
+         if (target.x == 0.0f || level.map[x * level.height + y] == 0 || !CheckCollisionRecs(R4(player - V2(halfSize), V2(PLAYER_SIZE)), R4(x, y, 1, 1))) continue;
          player.x = (target.x > 0.0f ? x - halfSize - epsilon : x + 1.0f + halfSize + epsilon);
       }
    }
