@@ -1,12 +1,14 @@
 #pragma once
 #include <raylib.h>
 #include <vector>
+#include <string>
 
 struct RaycasterImage {
    Image image;
    int width;
    int height;
    bool directional;
+   bool sprite;
 };
 
 struct Sprite {
@@ -24,9 +26,10 @@ struct Level {
    int floor, ceiling;
    std::vector<std::vector<int>> map;
    std::vector<Sprite> sprites;
-   std::vector<RaycasterImage> textures;
 };
 
-constexpr int SIZE_AUTO = -1;
+void loadImages();
+void unloadImages();
+const RaycasterImage &getImage(int i);
 
-RaycasterImage loadRaycasterImage(const char *path, int width = SIZE_AUTO, int height = SIZE_AUTO, bool directional = false);
+Level loadLevel(const std::string &name);

@@ -1,0 +1,6 @@
+textures=eagle,bricks,purplestone,graystone,bluestone,mossystone,planks,cobblestone,barrel,pillar,lamp,soldier
+width=24
+height=24
+floor=3
+ceiling=6
+

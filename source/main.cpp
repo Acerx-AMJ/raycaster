@@ -11,6 +11,7 @@ int main() {
    InitAudioDevice();
    SetExitKey(KEY_NULL);
 
+   loadImages();
    State *current = new GameState();
 
    while (!WindowShouldClose()) {
@@ -27,6 +28,7 @@ int main() {
       current->updateStateLogic();
       current->renderStateLogic();
    }
+   unloadImages();
    CloseAudioDevice();
    CloseWindow();
 }

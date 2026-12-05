@@ -55,8 +55,8 @@ void updateRenderEngine(RenderEngine &data, const Level &level, Vector2 player, 
    const float raydiry1 = direction.y + plane.y;
    const float invDet = 1.0f / (plane.x * direction.y - direction.x * plane.y);
 
-   const RaycasterImage &floorData = level.textures[level.floor];
-   const RaycasterImage &ceilingData = level.textures[level.ceiling];
+   const RaycasterImage &floorData = getImage(level.floor);
+   const RaycasterImage &ceilingData = getImage(level.ceiling);
 
    const uint32_t *floorPixels = (uint32_t*)floorData.image.data;
    const uint32_t *ceilingPixels = (uint32_t*)ceilingData.image.data;
@@ -141,7 +141,7 @@ void updateRenderEngine(RenderEngine &data, const Level &level, Vector2 player, 
       const int drawStart = fmaxf(-halfLineHeight + halfHeight + pitch + camZ, 0.0f);
       const int drawEnd = fminf(halfLineHeight + halfHeight + pitch + camZ, height);
 
-      const RaycasterImage &texture = level.textures[level.map[mapX][mapY] - 1];
+      const RaycasterImage &texture = getImage(level.map[mapX][mapY] - 1);
       const uint32_t *texturePixels = (uint32_t*)texture.image.data;
       const int tsize = texture.width;
 
@@ -169,7 +169,7 @@ void updateRenderEngine(RenderEngine &data, const Level &level, Vector2 player, 
 
    for (size_t i = 0; i < level.sprites.size(); i++) {
       const Sprite &sprite = level.sprites[data.spriteOrder[i].index];
-      const RaycasterImage &spriteTexture = level.textures[sprite.texture];
+      const RaycasterImage &spriteTexture = getImage(sprite.texture);
       const uint32_t *spritePixels = (uint32_t*)spriteTexture.image.data;
       const int textureSize = spriteTexture.width;
       const int realTextureWidth = spriteTexture.image.width;
