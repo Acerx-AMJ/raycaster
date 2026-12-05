@@ -42,6 +42,8 @@ void updateRenderEngine(RenderEngine &data, const Level &level, Vector2 player, 
    const Vector2 plane = V2(direction.y, -direction.x) * fov;
    const int width = data.width;
    const int height = data.height;
+   const int mapStartX = Clamp(player.x, 0, level.width - 1);
+   const int mapStartY = Clamp(player.y, 0, level.height - 1);
 
    const float halfHeight = height * 0.5f;
    const float halfWidth = width * 0.5f;
@@ -62,6 +64,8 @@ void updateRenderEngine(RenderEngine &data, const Level &level, Vector2 player, 
    const uint32_t *ceilingPixels = (uint32_t*)ceilingData.image.data;
    const int floorTextureSize = floorData.width;
    const int ceilingTextureSize = ceilingData.width;
+
+   std::uninitialized_fill_n(data.zbuffer.begin(), data.zbuffer.size(), INFINITY);
 
    // floor/ceiling casting
    for (int y = 0; y < height; ++y) {
@@ -101,8 +105,7 @@ void updateRenderEngine(RenderEngine &data, const Level &level, Vector2 player, 
       const float raydiry = direction.y + plane.y * camx;
       const float deltax = (raydirx == 0.0f ? INFINITY : fabsf(1.0f / raydirx));
       const float deltay = (raydiry == 0.0f ? INFINITY : fabsf(1.0f / raydiry));
-      int mapX = player.x;
-      int mapY = player.y;
+      int mapX = mapStartX, mapY = mapStartY;
 
       float sideDistX, sideDistY, perpWallDist, wallx;
       int stepX, stepY, side;
@@ -121,7 +124,11 @@ void updateRenderEngine(RenderEngine &data, const Level &level, Vector2 player, 
             side = 1;
          }
       }
-      while (level.map[mapX * level.height + mapY] == 0);
+      while (mapX >= 0 && mapX < level.width && mapY >= 0 && mapY < level.height && level.map[mapX * level.height + mapY] == 0);
+
+      if (mapX < 0 || mapX >= level.width || mapY < 0 || mapY >= level.height) {
+         continue;
+      }
 
       if (side == 0) {
          perpWallDist = sideDistX - deltax;
