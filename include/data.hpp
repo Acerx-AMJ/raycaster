@@ -33,4 +33,4 @@ void loadImages();
 void unloadImages();
 const RaycasterImage &getImage(int i);
 
-Level loadLevel(const std::string &name);
+void loadLevel(Level &level, const std::string &name);

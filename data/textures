@@ -1,47 +1,12 @@
-# Lines starting with '#' will be ignored.
-# Define new textures using the following syntax:
-# [TEXTURE_NAME]
-# src=PATH # assets/[PATH].png
-# sprite=true # makes this sprite only usable as a sprite
-# directional=SIZE # makes this sprite directional. each frame is SIZExSIZE
-
-[eagle]
-src=eagle
-
-[bricks]
-src=bricks
-
-[purplestone]
-src=purplestone
-
-[graystone]
-src=graystone
-
-[bluestone]
-src=bluestone
-
-[mossystone]
-src=mossystone
-
-[planks]
-src=planks
-
-[cobblestone]
-src=cobblestone
-
-[barrel]
-src=barrel
-sprite=true
-
-[pillar]
-src=pillar
-sprite=true
-
-[lamp]
-src=lamp
-sprite=true
-
-[soldier]
-src=soldier
-sprite=true
-directional=64
+eagle
+bricks
+purplestone
+graystone
+bluestone
+mossystone
+planks
+cobblestone
+barrel=sprite:true
+pillar=sprite:true
+lamp=sprite:true
+soldier=sprite:true,directional:64

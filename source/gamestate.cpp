@@ -22,7 +22,7 @@ constexpr float PLAYER_SIZE = 0.33f;
 // constructor
 
 GameState::GameState() {
-   level = loadLevel("level1");
+   loadLevel(level, "level1");
    initRenderEngine(engine, WIDTH, HEIGHT, level.sprites.size());
    player = level.playerPos;
    direction = level.playerDir;

@@ -36,42 +36,46 @@ void loadImages() {
       exit(EXIT_FAILURE);
    }
 
-   std::vector<Header> headers = getHeadersFromConfig("data/textures");
-   for (const Header &header: headers) {
-      std::string src;
+   std::vector<Line> lines = getKeyValueVectorFromFile("data/textures");
+   for (const auto &[field, value]: lines) {
+      const char *src = TextFormat("assets/%s.png", field.c_str());
+      if (!std::filesystem::exists(src, ec) || ec.value()) {
+         printf("ERROR: file 'data/textures' is malformed. Texture '%s' does not exist.\n", src);
+         exit(EXIT_FAILURE);
+      }
+
+      if (value.empty()) {
+         images.push_back(loadRaycasterImage(src, 0, false, false));
+         continue;
+      }
+
       int directionalSize = 0;
       bool isSprite = false;
       bool isDirectional = false;
       bool ok = true;
-      
-      for (const auto &[field, value]: header.lines) {
-         if (field == "src") {
-            src = TextFormat("assets/%s.png", value.c_str());
-            if (!std::filesystem::exists(src, ec) || ec.value()) {
-               printf("ERROR: file 'data/textures' is malformed. Texture '%s' does not exist.\n", src.c_str());
-               exit(EXIT_FAILURE);
-            }
-         }
-         else if (field == "sprite") {
-            isSprite = getBoolValue(value, &ok);
+
+      std::vector<Line> properties = getDictionaryValue(value, ',', ':', &ok);
+      for (const auto &[property, propertyValue]: properties) {
+         if (property == "sprite") {
+            isSprite = getBoolValue(propertyValue, &ok);
             if (!ok) {
-               printf("ERROR: file 'data/textures' is malformed. Expected field 'sprite' to be a boolean.\n");
+               printf("ERROR: file 'data/textures' is malformed. Expected property 'sprite' to be a boolean.\n");
                exit(EXIT_FAILURE);
             }
          }
-         else if (field == "directional") {
-            directionalSize = getIntValue(value, &ok);
+         else if (property == "directional") {
+            directionalSize = getIntValue(propertyValue, &ok);
             isDirectional = true;
             if (!ok) {
-               printf("ERROR: file 'data/textures' is malformed. Expected field 'directional' to be an integer.\n");
+               printf("ERROR: file 'data/textures' is malformed. Expected property 'directional' to be an integer.\n");
                exit(EXIT_FAILURE);
             }
          }
          else {
-            printf("WARNING: file 'data/textures' is malformed. Field '%s' is not a valid field.\n", field.c_str());
+            printf("WARNING: file 'data/textures' is malformed. Property '%s' is not a valid property.\n", property.c_str());
          }
       }
-      images.push_back(loadRaycasterImage(src.c_str(), directionalSize, isDirectional, isSprite));
+      images.push_back(loadRaycasterImage(src, directionalSize, isDirectional, isSprite));
    }
 }
 
@@ -87,7 +91,7 @@ const RaycasterImage &getImage(int i) {
 
 // load levels
 
-Level loadLevel(const std::string &name) {
+void loadLevel(Level &level, const std::string &name) {
    std::string path = "data/" + name;
    std::error_code ec;
    if (!std::filesystem::exists(path) || ec.value()) {
@@ -96,7 +100,6 @@ Level loadLevel(const std::string &name) {
    }
 
    std::unordered_map<std::string, std::string> data = getKeyValuePairFromFile(path);
-   Level level;
    level.playerPos = V2();
    level.playerDir = V2();
 
@@ -194,5 +197,4 @@ Level loadLevel(const std::string &name) {
          exit(EXIT_FAILURE);
       }
    }
-   return level;
 }
