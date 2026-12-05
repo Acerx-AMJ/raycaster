@@ -14,29 +14,34 @@ static constexpr inline int clampTextureSize(int tpos, int textureSize) {
 }
 
 static constexpr inline void calculateRaycastStep(float raydir, float delta, float player, int map, int &step, float &sideDist) {
-   if (raydir < 0.0f) { step = -1; sideDist = (player - map) * delta; }
-   else { step = 1; sideDist = (map + 1.0f - player) * delta; }
+   (raydir < 0.0f ? (step = -1, sideDist = (player - map) * delta) : (step =  1, sideDist = (map + 1.0f - player) * delta));
+}
+
+static constexpr inline uint32_t darkenColor(uint32_t color) {
+   return color - ((color >> 1) & 0x7F7F7F7F) + ((color >> 3) & 0x1F1F1F1F); // 62.5% brightness
 }
 
 // render engine
 
 void initRenderEngine(RenderEngine &data, int width, int height, size_t spriteCount) {
-   data.canvas = GenImageColor(width, height, BLACK);
-   data.canvasTexture = LoadTextureFromImage(data.canvas);
-   data.pixels = (Color*)data.canvas.data;
+   data.width = width;
+   data.height = height;
+   data.pixels.resize(width * height);
    data.zbuffer.resize(width);
    data.spriteOrder.resize(spriteCount);
+
+   Image canvasImage {data.pixels.data(), width, height, 1, PIXELFORMAT_UNCOMPRESSED_R8G8B8A8};
+   data.canvasTexture = LoadTextureFromImage(canvasImage);
 }
 
 void cleanRenderEngine(RenderEngine &data) {
    UnloadTexture(data.canvasTexture);
-   UnloadImage(data.canvas);
 }
 
 void updateRenderEngine(RenderEngine &data, const Level &level, Vector2 player, Vector2 direction, float pitch, float jump, float fov) {
    const Vector2 plane = V2(direction.y, -direction.x) * fov;
-   const int width = data.canvas.width;
-   const int height = data.canvas.height;
+   const int width = data.width;
+   const int height = data.height;
 
    const float halfHeight = height * 0.5f;
    const float halfWidth = width * 0.5f;
@@ -53,14 +58,14 @@ void updateRenderEngine(RenderEngine &data, const Level &level, Vector2 player, 
    const RaycasterImage &floorData = level.textures[level.floor];
    const RaycasterImage &ceilingData = level.textures[level.ceiling];
 
-   const Color *floorPixels = (Color*)floorData.image.data;
-   const Color *ceilingPixels = (Color*)ceilingData.image.data;
+   const uint32_t *floorPixels = (uint32_t*)floorData.image.data;
+   const uint32_t *ceilingPixels = (uint32_t*)ceilingData.image.data;
    const int floorTextureSize = floorData.width;
    const int ceilingTextureSize = ceilingData.width;
 
    // floor/ceiling casting
    for (int y = 0; y < height; ++y) {
-      const Color *pixels;
+      const uint32_t *pixels;
       int textureSize;
       float rowDistance;
 
@@ -84,12 +89,8 @@ void updateRenderEngine(RenderEngine &data, const Level &level, Vector2 player, 
       for (int x = 0; x < width; ++x, floorX += floorStepX, floorY += floorStepY) {
          const int tx = clampTextureSize(textureSize * decimal(floorX), textureSize);
          const int ty = clampTextureSize(textureSize * decimal(floorY), textureSize);
-
-         Color color = pixels[textureSize * tx + ty];
-         color.r >>= 1;
-         color.g >>= 1;
-         color.b >>= 1;
-         data.pixels[row + x] = color;
+         const uint32_t color = pixels[textureSize * tx + ty];
+         data.pixels[row + x] = darkenColor(color);
       }
    }
 
@@ -141,26 +142,18 @@ void updateRenderEngine(RenderEngine &data, const Level &level, Vector2 player, 
       const int drawEnd = fminf(halfLineHeight + halfHeight + pitch + camZ, height);
 
       const RaycasterImage &texture = level.textures[level.map[mapX][mapY] - 1];
-      const Color *texturePixels = (Color*)texture.image.data;
-      const int textureSize = texture.width;
+      const uint32_t *texturePixels = (uint32_t*)texture.image.data;
+      const int tsize = texture.width;
 
-      int tx = wallx * textureSize;
-      if ((side == 0 && raydirx > 0.0f) || (side == 1 && raydiry < 0.0f)) {
-         tx = textureSize - tx - 1;
-      }
-
-      const float step = 1.0f * textureSize / lineHeight;
+      const int tlerp = wallx * tsize;
+      const int tx = ((!side && raydirx > 0.0f) || (side && raydiry < 0.0f) ? tsize - tlerp - 1 : tlerp);
+      const float step = 1.0f * tsize / lineHeight;
       float texpos = (drawStart - pitch - camZ - halfHeight + halfLineHeight) * step;
 
       for (int y = drawStart; y < drawEnd; ++y, texpos += step) {
-         const int ty = clampTextureSize(texpos, textureSize);
-         Color color = texturePixels[textureSize * ty + tx];
-         if (side == 1) {
-            color.r >>= 1;
-            color.g >>= 1;
-            color.b >>= 1;
-         }
-         data.pixels[y * width + x] = color;
+         const int ty = clampTextureSize(texpos, tsize);
+         const uint32_t color = texturePixels[tsize * ty + tx];
+         data.pixels[y * width + x] = (side ? darkenColor(color) : color);
       }
       data.zbuffer[x] = perpWallDist;
    }
@@ -177,7 +170,7 @@ void updateRenderEngine(RenderEngine &data, const Level &level, Vector2 player, 
    for (size_t i = 0; i < level.sprites.size(); i++) {
       const Sprite &sprite = level.sprites[data.spriteOrder[i].index];
       const RaycasterImage &spriteTexture = level.textures[sprite.texture];
-      const Color *spritePixels = (Color*)spriteTexture.image.data;
+      const uint32_t *spritePixels = (uint32_t*)spriteTexture.image.data;
       const int textureSize = spriteTexture.width;
       const int realTextureWidth = spriteTexture.image.width;
 
@@ -215,8 +208,9 @@ void updateRenderEngine(RenderEngine &data, const Level &level, Vector2 player, 
          const int tx = (x - halfScreenX) * inverseSpriteSize;
          for (int y = drawStartY; y < drawEndY; ++y) {
             const int ty = (y - moveScreen - halfHeight + halfSpriteSize) * inverseSpriteSize;
-            const Color color = spritePixels[realTextureWidth * ty + tx];
-            if (color.a == 255) data.pixels[y * width + x] = color;
+            const uint32_t color = spritePixels[realTextureWidth * ty + tx];
+            // only render the pixel if the alpha is 255
+            if ((color & 0xFF000000) == 0xFF000000) data.pixels[y * width + x] = color;
          }
       }
    }
@@ -224,7 +218,7 @@ void updateRenderEngine(RenderEngine &data, const Level &level, Vector2 player, 
 
 void renderRenderEngine(const RenderEngine &data) {
    const Vector2 window = getWindowSize();
-   const Vector2 canvas = V2(data.canvas.width, data.canvas.height);
+   const Vector2 canvas = V2(data.width, data.height);
    const float scale = fminf(window.x / canvas.x, window.y / canvas.y);
 
    const Vector2 renderSize = canvas * scale;
@@ -232,6 +226,6 @@ void renderRenderEngine(const RenderEngine &data) {
    const Rectangle srcrec = R4(V2(), canvas);
    const Rectangle dstrec = R4(getWindowCenter(), renderSize);
 
-   UpdateTexture(data.canvasTexture, data.canvas.data);
+   UpdateTexture(data.canvasTexture, data.pixels.data());
    DrawTexturePro(data.canvasTexture, srcrec, dstrec, origin, 0.0f, WHITE);
 }

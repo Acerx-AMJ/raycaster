@@ -1,10 +1,12 @@
 #pragma once
 #include "map.hpp"
+#include <cstdint>
 
 struct RenderEngine {
-   Image canvas;
+   int width = 0;
+   int height = 0;
    Texture canvasTexture;
-   Color *pixels = nullptr;
+   std::vector<uint32_t> pixels;
    std::vector<float> zbuffer;
    std::vector<SpriteOrder> spriteOrder;
 };

@@ -144,6 +144,8 @@ void GameState::update(float dt, float timerDt) {
 
    // collision detection
    const float halfSize = PLAYER_SIZE * 0.5f;
+   const float epsilon = 0.001f;
+
    player.y += target.y;
    player.y = Clamp(player.y, halfSize, level.height - halfSize);
 
@@ -155,7 +157,7 @@ void GameState::update(float dt, float timerDt) {
    for (int x = x0; x < x1; ++x) {
       for (int y = y0; y < y1; ++y) {
          if (target.y == 0.0f || level.map[x][y] == 0 || !CheckCollisionRecs(R4(player - V2(halfSize), V2(PLAYER_SIZE)), R4(x, y, 1, 1))) continue;
-         player.y = (target.y > 0.0f ? y - halfSize : y + 1.0f + halfSize);
+         player.y = (target.y > 0.0f ? y - halfSize - epsilon : y + 1.0f + halfSize + epsilon);
       }
    }
 
@@ -171,7 +173,7 @@ void GameState::update(float dt, float timerDt) {
    for (int x = x0; x < x1; ++x) {
       for (int y = y0; y < y1; ++y) {
          if (target.x == 0.0f || level.map[x][y] == 0 || !CheckCollisionRecs(R4(player - V2(halfSize), V2(PLAYER_SIZE)), R4(x, y, 1, 1))) continue;
-         player.x = (target.x > 0.0f ? x - halfSize : x + 1.0f + halfSize);
+         player.x = (target.x > 0.0f ? x - halfSize - epsilon : x + 1.0f + halfSize + epsilon);
       }
    }
 
