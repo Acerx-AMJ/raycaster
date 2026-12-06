@@ -59,7 +59,7 @@ void GameState::update(float dt, float timerDt) {
    if (IsKeyDown(KEY_A)) move = Vector2Subtract(move, right);
 
    move = Vector2Normalize(move);
-   float acceleration = (move.x != 0.0f && move.y != 0.0f ? ACCELERATION : DECELERATION);
+   float acceleration = (move.x != 0.0f || move.y != 0.0f ? ACCELERATION : DECELERATION);
    float targetSpeed = MOVE_SPEED * (sliding ? SLIDE_MULTIPLIER : (IsKeyDown(KEY_LEFT_SHIFT) ? SPRINT_MULTIPLIER : 1.0f) + (jump / HEIGHT_SPEED_CHANGE));
 
    velocity = Vector2MoveTowards(velocity, Vector2Scale(move, targetSpeed), acceleration * dt);
@@ -81,7 +81,7 @@ void GameState::update(float dt, float timerDt) {
 
    for (int x = x0; x < x1; ++x) {
       for (int y = y0; y < y1; ++y) {
-         if (target.y == 0.0f || level.map[x * level.height + y] == 0 || !CheckCollisionRecs(R4(player - V2(halfSize), V2(PLAYER_SIZE)), R4(x, y, 1, 1))) continue;
+         if (target.y == 0.0f || level.at(x, y) == 0 || !CheckCollisionRecs(R4(player - V2(halfSize), V2(PLAYER_SIZE)), R4(x, y, 1, 1))) continue;
          player.y = (target.y > 0.0f ? y - halfSize - epsilon : y + 1.0f + halfSize + epsilon);
       }
    }
@@ -97,7 +97,7 @@ void GameState::update(float dt, float timerDt) {
 
    for (int x = x0; x < x1; ++x) {
       for (int y = y0; y < y1; ++y) {
-         if (target.x == 0.0f || level.map[x * level.height + y] == 0 || !CheckCollisionRecs(R4(player - V2(halfSize), V2(PLAYER_SIZE)), R4(x, y, 1, 1))) continue;
+         if (target.x == 0.0f || level.at(x, y) == 0 || !CheckCollisionRecs(R4(player - V2(halfSize), V2(PLAYER_SIZE)), R4(x, y, 1, 1))) continue;
          player.x = (target.x > 0.0f ? x - halfSize - epsilon : x + 1.0f + halfSize + epsilon);
       }
    }

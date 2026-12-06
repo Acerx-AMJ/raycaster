@@ -3,6 +3,10 @@
 #include <SRU/util.hpp>
 #include <algorithm>
 
+// globals
+
+static std::vector<RcImage> images;
+
 // helpers
 
 static constexpr inline float decimal(float x) {
@@ -25,33 +29,32 @@ static constexpr inline std::pair<float, float> calculateDistance(int side, floa
    return {wallDist, perpDist};
 }
 
-static constexpr inline bool inBounds(int x, int y, const Level &level) {
-   return x >= 0 && x < level.width && y >= 0 && y < level.height;
-}
-
 static constexpr inline uint32_t darkenColor(uint32_t color) {
-   return color - ((color >> 1) & 0x7F7F7F7F) + ((color >> 3) & 0x1F1F1F1F); // 62.5% brightness
+   return (color >> 1) & 0x7F7F7F7F;
 }
 
-static constexpr inline float calculateFog(const Level &level, float distance) {
-   return (!level.fogEnabled ? 1.0f : Clamp((level.fogEnd - distance) / (level.fogEnd - level.fogStart), 0.0f, 1.0f));
-}
+struct FogBlend {
+   uint32_t ti, rb, g;
+};
 
-static constexpr inline uint32_t colorLerp(uint32_t a, uint32_t b, float t) {
-   if (t == 1.0f) return a;
-   const uint32_t ti = t * 256.0f + 0.5f;
-   uint32_t out = a & 0xFF000000;
-   for (int shift = 0; shift < 24; shift += 8) {
-      const uint32_t ca = (a >> shift) & 0xFF;
-      const uint32_t cb = (b >> shift) & 0xFF;
-      const uint32_t co = (ca * ti + cb * (256 - ti)) >> 8;
-      out |= co << shift;
+static inline FogBlend makeFogBlend(const Level &level, float dist, float invFogDelta) {
+   if (!level.fogEnabled || dist <= level.fogStart) {
+      return {256, 0, 0};
    }
-   return out;
+
+   if (dist >= level.fogEnd) {
+      return {0, (level.fog & 0x00FF00FF) << 8, ((level.fog >> 8) & 0xFF) << 8};
+   }
+   const float t = (level.fogEnd - dist) * invFogDelta;
+   const uint32_t ti = t * 256.0f + 0.5f;
+   const uint32_t inv = 256 - ti;
+   return {ti, (level.fog & 0x00FF00FF) * inv, ((level.fog >> 8) & 0xFF) * inv};
 }
 
-static inline int levelAt(const Level &level, int x, int y) {
-   return level.map[x * level.height + y];
+static inline uint32_t applyFog(uint32_t c, FogBlend f) {
+   const uint32_t rb = (((c & 0x00FF00FF) * f.ti + f.rb) >> 8) & 0x00FF00FF;
+   const uint32_t g = ((((c >> 8) & 0xFF) * f.ti) + f.g) >> 8;
+   return 0xFF000000 | rb | (g << 8);
 }
 
 // render engine
@@ -89,16 +92,18 @@ void updateRenderEngine(RenderEngine &data, const Level &level, Vector2 player, 
    const float raydirx1 = direction.x + plane.x;
    const float raydiry1 = direction.y + plane.y;
    const float invDet = 1.0f / (plane.x * direction.y - direction.x * plane.y);
+   const float maxFogDist = (level.fogEnabled ? level.fogEnd : INFINITY);
+   const float invFogDelta = 1.0f / (level.fogEnd - level.fogStart);
 
-   const RaycasterImage &floorData = getImage(level.floor);
-   const RaycasterImage &ceilingData = getImage(level.ceiling);
+   const RcImage &floorData = images[level.floor];
+   const RcImage &ceilingData = images[level.ceiling];
 
    const uint32_t *floorPixels = (uint32_t*)floorData.image.data;
    const uint32_t *ceilingPixels = (uint32_t*)ceilingData.image.data;
    const int floorTextureSize = floorData.width;
    const int ceilingTextureSize = ceilingData.width;
 
-   std::uninitialized_fill_n(data.zbuffer.begin(), data.zbuffer.size(), INFINITY);
+   std::fill(data.zbuffer.begin(), data.zbuffer.end(), INFINITY);
 
    // floor/ceiling casting
    for (int y = 0; y < height; ++y) {
@@ -122,14 +127,14 @@ void updateRenderEngine(RenderEngine &data, const Level &level, Vector2 player, 
       float floorX = player.x + rowDistance * raydirx0;
       float floorY = player.y + rowDistance * raydiry0;
 
+      const FogBlend fog = makeFogBlend(level, rowDistance, invFogDelta);
       const int row = y * width;
-      const float fog = calculateFog(level, rowDistance);
 
       for (int x = 0; x < width; ++x, floorX += floorStepX, floorY += floorStepY) {
          const int tx = clampTextureSize(textureSize * decimal(floorX), textureSize);
          const int ty = clampTextureSize(textureSize * decimal(floorY), textureSize);
          const uint32_t color = pixels[textureSize * tx + ty];
-         data.pixels[row + x] = colorLerp(darkenColor(color), level.fog, fog);
+         data.pixels[row + x] = applyFog(darkenColor(color), fog);
       }
    }
 
@@ -144,9 +149,16 @@ void updateRenderEngine(RenderEngine &data, const Level &level, Vector2 player, 
 
       auto [stepX, sideDistX] = calculateRaycastStep(raydirx, deltax, player.x, px);
       auto [stepY, sideDistY] = calculateRaycastStep(raydiry, deltay, player.y, py);
+
+      bool fogged = false;
       data.hit.clear();
 
       do {
+         if (fminf(sideDistX, sideDistY) >= maxFogDist) {
+            fogged = true;
+            break;
+         }
+
          if (sideDistX < sideDistY) {
             sideDistX += deltax;
             px += stepX;
@@ -158,9 +170,9 @@ void updateRenderEngine(RenderEngine &data, const Level &level, Vector2 player, 
             side = 1;
          }
 
-         if (inBounds(px, py, level)) {
-            tile = levelAt(level, px, py);
-            if (tile != 0 && getImage(tile - 1).transparent && tile != lastTile) {
+         if (level.inBounds(px, py)) {
+            tile = level.at(px, py);
+            if (tile != 0 && images[tile - 1].transparent && tile != lastTile) {
                auto [wallDist, perpDist] = calculateDistance(side, sideDistX, sideDistY, deltax, deltay, raydirx, raydiry, player);
                data.hit.emplace_back(px, py, tile, side, wallDist, perpDist);
             }
@@ -168,14 +180,15 @@ void updateRenderEngine(RenderEngine &data, const Level &level, Vector2 player, 
          }
          else break;
       }
-      while (tile == 0 || getImage(tile - 1).transparent);
+      while (tile == 0 || images[tile - 1].transparent);
 
-      auto [wallDist, perpDist] = calculateDistance(side, sideDistX, sideDistY, deltax, deltay, raydirx, raydiry, player);
-      data.hit.emplace_back(px, py, tile, side, wallDist, perpDist);
+      if (!fogged && level.inBounds(px, py)) {
+         auto [wallDist, perpDist] = calculateDistance(side, sideDistX, sideDistY, deltax, deltay, raydirx, raydiry, player);
+         data.hit.emplace_back(px, py, tile, side, wallDist, perpDist);
+      }
 
       // draw the lines in reverse order
       for (auto it = data.hit.rbegin(); it != data.hit.rend(); ++it) {
-         if (!inBounds(it->x, it->y, level)) continue;
          const float inversePerp = 1.0f / it->perpDist;
          const int lineHeight = focal * inversePerp;
          const float halfLineHeight = lineHeight * 0.5f;
@@ -184,15 +197,15 @@ void updateRenderEngine(RenderEngine &data, const Level &level, Vector2 player, 
          const int drawStart = fmaxf(-halfLineHeight + halfHeight + pitch + camZ, 0.0f);
          const int drawEnd = fminf(halfLineHeight + halfHeight + pitch + camZ, height);
 
-         const RaycasterImage &texture = getImage(it->i - 1);
+         const RcImage &texture = images[it->i - 1];
          const uint32_t *texturePixels = (uint32_t*)texture.image.data;
          const int tsize = texture.width;
 
          const int tlerp = it->wallDist * tsize;
          const int tx = ((!it->side && raydirx > 0.0f) || (it->side && raydiry < 0.0f) ? tsize - tlerp - 1 : tlerp);
-         const float fog = calculateFog(level, it->perpDist);
          const float step = 1.0f * tsize / lineHeight;
          float texpos = (drawStart - pitch - camZ - halfHeight + halfLineHeight) * step;
+         const FogBlend fog = makeFogBlend(level, it->perpDist, invFogDelta);
 
          for (int y = drawStart; y < drawEnd; ++y, texpos += step) {
             const int ty = clampTextureSize(texpos, tsize);
@@ -201,7 +214,7 @@ void updateRenderEngine(RenderEngine &data, const Level &level, Vector2 player, 
             if ((color & 0xFF000000) == 0xFF000000) {
                const int idx = y * width + x;
                const uint32_t darkened = (it->side ? darkenColor(color) : color);
-               data.pixels[idx] = colorLerp(darkened, level.fog, fog);
+               data.pixels[idx] = applyFog(darkened, fog);
                data.zbuffer[idx] = it->perpDist;
             }
          }
@@ -219,7 +232,7 @@ void updateRenderEngine(RenderEngine &data, const Level &level, Vector2 player, 
 
    for (size_t i = 0; i < level.sprites.size(); i++) {
       const Sprite &sprite = level.sprites[data.spriteOrder[i].index];
-      const RaycasterImage &spriteTexture = getImage(sprite.texture);
+      const RcImage &spriteTexture = images[sprite.texture];
       const uint32_t *spritePixels = (uint32_t*)spriteTexture.image.data;
       const int textureSize = spriteTexture.width;
       const int realTextureWidth = spriteTexture.image.width;
@@ -235,8 +248,9 @@ void updateRenderEngine(RenderEngine &data, const Level &level, Vector2 player, 
       const float spriteY = sprite.y - player.y;
       const float transformX = invDet * (direction.y * spriteX - direction.x * spriteY);
       const float transformY = invDet * (-plane.y * spriteX + plane.x * spriteY);
-      const float invTransformY = 1.0f / transformY;
+      if (transformY <= 0.0f || (level.fogEnabled && transformY >= level.fogEnd)) continue;
 
+      const float invTransformY = 1.0f / transformY;
       const int spriteScreenX = halfWidth * (1 + transformX * invTransformY);
       const int moveScreen = pitch + jump * invTransformY;
       const int spriteSize = fabsf(focal * invTransformY);
@@ -250,9 +264,9 @@ void updateRenderEngine(RenderEngine &data, const Level &level, Vector2 player, 
       const float invSize = textureSize * 1.0f / spriteSize;
       const int halfScreenX = -halfSpriteSize + spriteScreenX;
       const float move = -moveScreen - halfHeight + halfSpriteSize;
-      const float fog = calculateFog(level, transformY);
+      const FogBlend fog = makeFogBlend(level, transformY, invFogDelta);
 
-      for (int x = drawStartX; x < drawEndX && transformY > 0.0f; ++x) {
+      for (int x = drawStartX; x < drawEndX; ++x) {
          const int tx = (x - halfScreenX) * invSize;
 
          for (int y = drawStartY; y < drawEndY; ++y) {
@@ -261,7 +275,7 @@ void updateRenderEngine(RenderEngine &data, const Level &level, Vector2 player, 
             const int idx = y * width + x;
             // only render the pixel if the alpha is 255
             if ((color & 0xFF000000) == 0xFF000000 && transformY < data.zbuffer[idx]) {
-               data.pixels[idx] = colorLerp(color, level.fog, fog);
+               data.pixels[idx] = applyFog(color, fog);
             }
          }
       }
@@ -280,4 +294,24 @@ void renderRenderEngine(const RenderEngine &data) {
 
    UpdateTexture(data.canvasTexture, data.pixels.data());
    DrawTexturePro(data.canvasTexture, srcrec, dstrec, origin, 0.0f, WHITE);
+}
+
+// images
+
+size_t getImageCount() {
+   return images.size();
+}
+
+const RcImage &getImage(int i) {
+   return images[i];
+}
+
+void pushImage(RcImage image) {
+   images.push_back(image);
+}
+
+void unloadImages() {
+   for (const RcImage &image: images) {
+      UnloadImage(image.image);
+   }
 }

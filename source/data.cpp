@@ -1,13 +1,21 @@
-#include "data.hpp"
+#include "render.hpp"
 #include <SRU/file.hpp>
 #include <SRU/util.hpp>
 #include <filesystem>
 
-static std::vector<RaycasterImage> images;
+// level methods
+
+bool Level::inBounds(int x, int y) const {
+   return x >= 0 && x < width && y >= 0 && y < height;
+}
+
+int Level::at(int x, int y) const {
+   return map[x * height + y];
+}
 
 // texture loader
 
-RaycasterImage loadRaycasterImage(const char *path, int directionalSize, bool directional, bool sprite) {
+RcImage loadRcImage(const char *path, int directionalSize, bool directional, bool sprite) {
    Image image = LoadImage(path);
 
    // could not load the image
@@ -57,7 +65,7 @@ void loadImages() {
       }
 
       if (value.empty()) {
-         images.push_back(loadRaycasterImage(src, 0, false, false));
+         pushImage(loadRcImage(src, 0, false, false));
          continue;
       }
 
@@ -87,18 +95,8 @@ void loadImages() {
             printf("WARNING: file 'data/textures' is malformed. Property '%s' is not a valid property.\n", property.c_str());
          }
       }
-      images.push_back(loadRaycasterImage(src, directionalSize, isDirectional, isSprite));
+      pushImage(loadRcImage(src, directionalSize, isDirectional, isSprite));
    }
-}
-
-void unloadImages() {
-   for (const RaycasterImage &image: images) {
-      UnloadImage(image.image);
-   }
-}
-
-const RaycasterImage &getImage(int i) {
-   return images[i];
 }
 
 // load levels
@@ -124,7 +122,7 @@ void loadLevel(Level &level, const std::string &name) {
       exit(EXIT_FAILURE);
    }
 
-   int imgCount = images.size();
+   int imgCount = getImageCount();
    bool ok = true, ok2 = true;
 
    level.width = getIntValue(width->second, &ok);
@@ -140,13 +138,13 @@ void loadLevel(Level &level, const std::string &name) {
    }
 
    level.floor = getIntValue(floor->second, &ok) - 1;
-   if (!ok || level.floor < 0 || level.floor >= imgCount || images[level.floor].sprite) {
+   if (!ok || level.floor < 0 || level.floor >= imgCount || getImage(level.floor).sprite) {
       printf("ERROR: level '%s' is malformed: floor is supposed to be an integer in range [1, %d] and must not be a sprite.\n", path.c_str(), imgCount);
       exit(EXIT_FAILURE);
    }
 
    level.ceiling = getIntValue(ceiling->second, &ok) - 1;
-   if (!ok || level.ceiling < 0 || level.ceiling >= imgCount || images[level.ceiling].sprite) {
+   if (!ok || level.ceiling < 0 || level.ceiling >= imgCount || getImage(level.ceiling).sprite) {
       printf("ERROR: level '%s' is malformed: ceiling is supposed to be an integer in range [1, %d] and must not be a sprite.\n", path.c_str(), imgCount);
       exit(EXIT_FAILURE);
    }
@@ -158,7 +156,7 @@ void loadLevel(Level &level, const std::string &name) {
    }
 
    for (int i: level.map) {
-      if (i < 0 || i > imgCount || (i != 0 && images[i-1].sprite)) {
+      if (i < 0 || i > imgCount || (i != 0 && getImage(i-1).sprite)) {
          printf("ERROR: level '%s' is malformed: map must only contain integers in range [0, %d] and must not be a sprite.\n", path.c_str(), imgCount);
          exit(EXIT_FAILURE);
       }
@@ -184,7 +182,7 @@ void loadLevel(Level &level, const std::string &name) {
          }
 
          sprite.texture = getIntValue(data[2], &ok) - 1;
-         if (!ok || sprite.texture < 0 || sprite.texture >= imgCount || !images[sprite.texture].sprite) {
+         if (!ok || sprite.texture < 0 || sprite.texture >= imgCount || !getImage(sprite.texture).sprite) {
             printf("ERROR: level '%s' is malformed: sprites texture must be an integer in range [1, %d] and must be a sprite.\n", path.c_str(), imgCount);
             exit(EXIT_FAILURE);
          }

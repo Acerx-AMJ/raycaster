@@ -1,6 +1,5 @@
 #pragma once
 #include "data.hpp"
-#include <cstdint>
 
 struct HitWallInfo {
    constexpr HitWallInfo(int x, int y, int i, int side, float wallDist, float perpDist)
@@ -25,3 +24,8 @@ void cleanRenderEngine(RenderEngine &data);
 
 void updateRenderEngine(RenderEngine &data, const Level &level, Vector2 player, Vector2 direction, float pitch, float jump, float fov);
 void renderRenderEngine(const RenderEngine &data);
+
+size_t getImageCount();
+const RcImage &getImage(int i);
+void pushImage(RcImage image);
+void unloadImages();
