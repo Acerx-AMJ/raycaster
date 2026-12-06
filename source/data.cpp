@@ -21,7 +21,7 @@ RaycasterImage loadRaycasterImage(const char *path, int directionalSize, bool di
 
    // don't allow negative texture sizes
    if (realWidth <= 0 || realHeight <= 0) {
-      printf("ERROR: texture's '%s' width (%d) and/or height (%d) is invalid. They both should be non-zero.\n", path, realWidth, realHeight);
+      printf("ERROR: texture's '%s' width (%d) and/or height (%d) is invalid. They both must be non-zero.\n", path, realWidth, realHeight);
       exit(EXIT_FAILURE);
    }
 
@@ -112,15 +112,13 @@ void loadLevel(Level &level, const std::string &name) {
    }
 
    std::unordered_map<std::string, std::string> data = getKeyValuePairFromFile(path);
-   level.playerPos = V2();
-   level.playerDir = V2();
-
    auto width = data.find("width");
    auto height = data.find("height");
    auto floor = data.find("floor");
    auto ceiling = data.find("ceiling");
    auto map = data.find("map");
    auto end = data.end();
+
    if (width == end || height == end || floor == end || ceiling == end || map == end) {
       printf("ERROR: level '%s' is missing one or more of the required attributes: width, height, floor, ceiling, map.\n", path.c_str());
       exit(EXIT_FAILURE);
@@ -161,7 +159,7 @@ void loadLevel(Level &level, const std::string &name) {
 
    for (int i: level.map) {
       if (i < 0 || i > imgCount || (i != 0 && images[i-1].sprite)) {
-         printf("ERROR: level '%s' is malformed: map should only contain integers in range [0, %d] and must not be a sprite.\n", path.c_str(), imgCount);
+         printf("ERROR: level '%s' is malformed: map must only contain integers in range [0, %d] and must not be a sprite.\n", path.c_str(), imgCount);
          exit(EXIT_FAILURE);
       }
    }
@@ -173,7 +171,7 @@ void loadLevel(Level &level, const std::string &name) {
       for (const std::string &line: lines) {
          std::vector<std::string> data = getArrayValue(line, ';');
          if (data.size() != 3) {
-            printf("ERROR: level '%s' is malformed: sprites should contain arrays of size 3.\n", path.c_str());
+            printf("ERROR: level '%s' is malformed: sprites must contain arrays of size 3.\n", path.c_str());
             exit(EXIT_FAILURE);
          }
 
@@ -181,13 +179,13 @@ void loadLevel(Level &level, const std::string &name) {
          sprite.x = getFloatValue(data[0], &ok);
          sprite.y = getFloatValue(data[1], &ok2);
          if (!ok || sprite.x < 0.0f || sprite.x > level.width || !ok2 || sprite.y < 0.0f || sprite.y > level.height) {
-            printf("ERROR: level '%s' is malformed: sprites position should be floats and be located inside of the map.\n", path.c_str());
+            printf("ERROR: level '%s' is malformed: sprites position must be floats and be located inside of the map.\n", path.c_str());
             exit(EXIT_FAILURE);
          }
 
          sprite.texture = getIntValue(data[2], &ok) - 1;
          if (!ok || sprite.texture < 0 || sprite.texture >= imgCount || !images[sprite.texture].sprite) {
-            printf("ERROR: level '%s' is malformed: sprites texture should be an integer in range [1, %d] and must be a sprite.\n", path.c_str(), imgCount);
+            printf("ERROR: level '%s' is malformed: sprites texture must be an integer in range [1, %d] and must be a sprite.\n", path.c_str(), imgCount);
             exit(EXIT_FAILURE);
          }
          level.sprites.push_back(sprite);
@@ -197,7 +195,7 @@ void loadLevel(Level &level, const std::string &name) {
    if (auto it = data.find("playerpos"); it != end) {
       level.playerPos = getV2Value(it->second, ',', &ok);
       if (!ok || level.playerPos.x < 0.0f || level.playerPos.x > level.width || level.playerPos.y < 0.0f || level.playerPos.y > level.height) {
-         printf("ERROR: level '%s' is malformed: player position should be a vector2 and be located inside of the map.\n", path.c_str());
+         printf("ERROR: level '%s' is malformed: player position must be a vector2 and be located inside of the map.\n", path.c_str());
          exit(EXIT_FAILURE);
       }
    }
@@ -205,7 +203,40 @@ void loadLevel(Level &level, const std::string &name) {
    if (auto it = data.find("playerdir"); it != end) {
       level.playerDir = Vector2Normalize(getV2Value(it->second, ',', &ok));
       if (!ok) {
-         printf("ERROR: level '%s' is malformed: player direction should be a vector2.\n", path.c_str());
+         printf("ERROR: level '%s' is malformed: player direction must be a vector2.\n", path.c_str());
+         exit(EXIT_FAILURE);
+      }
+   }
+
+   if (auto it = data.find("fogcolor"); it != end) {
+      Color fogcolor = getColorValue(it->second, ',', &ok);
+      level.fog = *reinterpret_cast<uint32_t*>(&fogcolor);
+      if (!ok) {
+         printf("ERROR: level '%s' is malformed: fog color must be a color (3 or 4 floats [0;1]).\n", path.c_str());
+         exit(EXIT_FAILURE);
+      }
+   }
+
+   if (auto it = data.find("fogstart"); it != end) {
+      level.fogStart = getFloatValue(it->second, &ok);
+      if (!ok || level.fogStart < 0.0f) {
+         printf("ERROR: level '%s' is malformed: fog start must be a float >= 0.\n", path.c_str());
+         exit(EXIT_FAILURE);
+      }
+   }
+
+   if (auto it = data.find("fogend"); it != end) {
+      level.fogEnd = getFloatValue(it->second, &ok);
+      if (!ok || level.fogEnd < 0.0f || level.fogEnd <= level.fogStart) {
+         printf("ERROR: level '%s' is malformed: fog distance must be a float > fogstart.\n", path.c_str());
+         exit(EXIT_FAILURE);
+      }
+   }
+
+   if (auto it = data.find("fogenabled"); it != end) {
+      level.fogEnabled = getBoolValue(it->second, &ok);
+      if (!ok) {
+         printf("ERROR: level '%s' is malformed: fog enabled must be a boolean (true/false).\n", path.c_str());
          exit(EXIT_FAILURE);
       }
    }

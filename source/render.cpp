@@ -33,6 +33,23 @@ static constexpr inline uint32_t darkenColor(uint32_t color) {
    return color - ((color >> 1) & 0x7F7F7F7F) + ((color >> 3) & 0x1F1F1F1F); // 62.5% brightness
 }
 
+static constexpr inline float calculateFog(const Level &level, float distance) {
+   return (!level.fogEnabled ? 1.0f : Clamp((level.fogEnd - distance) / (level.fogEnd - level.fogStart), 0.0f, 1.0f));
+}
+
+static constexpr inline uint32_t colorLerp(uint32_t a, uint32_t b, float t) {
+   if (t == 1.0f) return a;
+   const uint32_t ti = t * 256.0f + 0.5f;
+   uint32_t out = a & 0xFF000000;
+   for (int shift = 0; shift < 24; shift += 8) {
+      const uint32_t ca = (a >> shift) & 0xFF;
+      const uint32_t cb = (b >> shift) & 0xFF;
+      const uint32_t co = (ca * ti + cb * (256 - ti)) >> 8;
+      out |= co << shift;
+   }
+   return out;
+}
+
 static inline int levelAt(const Level &level, int x, int y) {
    return level.map[x * level.height + y];
 }
@@ -106,11 +123,13 @@ void updateRenderEngine(RenderEngine &data, const Level &level, Vector2 player, 
       float floorY = player.y + rowDistance * raydiry0;
 
       const int row = y * width;
+      const float fog = calculateFog(level, rowDistance);
+
       for (int x = 0; x < width; ++x, floorX += floorStepX, floorY += floorStepY) {
          const int tx = clampTextureSize(textureSize * decimal(floorX), textureSize);
          const int ty = clampTextureSize(textureSize * decimal(floorY), textureSize);
          const uint32_t color = pixels[textureSize * tx + ty];
-         data.pixels[row + x] = darkenColor(color);
+         data.pixels[row + x] = colorLerp(darkenColor(color), level.fog, fog);
       }
    }
 
@@ -171,6 +190,7 @@ void updateRenderEngine(RenderEngine &data, const Level &level, Vector2 player, 
 
          const int tlerp = it->wallDist * tsize;
          const int tx = ((!it->side && raydirx > 0.0f) || (it->side && raydiry < 0.0f) ? tsize - tlerp - 1 : tlerp);
+         const float fog = calculateFog(level, it->perpDist);
          const float step = 1.0f * tsize / lineHeight;
          float texpos = (drawStart - pitch - camZ - halfHeight + halfLineHeight) * step;
 
@@ -180,7 +200,8 @@ void updateRenderEngine(RenderEngine &data, const Level &level, Vector2 player, 
             // only render pixels that aren't transparent
             if ((color & 0xFF000000) == 0xFF000000) {
                const int idx = y * width + x;
-               data.pixels[idx] = (it->side ? darkenColor(color) : color);
+               const uint32_t darkened = (it->side ? darkenColor(color) : color);
+               data.pixels[idx] = colorLerp(darkened, level.fog, fog);
                data.zbuffer[idx] = it->perpDist;
             }
          }
@@ -229,6 +250,7 @@ void updateRenderEngine(RenderEngine &data, const Level &level, Vector2 player, 
       const float invSize = textureSize * 1.0f / spriteSize;
       const int halfScreenX = -halfSpriteSize + spriteScreenX;
       const float move = -moveScreen - halfHeight + halfSpriteSize;
+      const float fog = calculateFog(level, transformY);
 
       for (int x = drawStartX; x < drawEndX && transformY > 0.0f; ++x) {
          const int tx = (x - halfScreenX) * invSize;
@@ -239,7 +261,7 @@ void updateRenderEngine(RenderEngine &data, const Level &level, Vector2 player, 
             const int idx = y * width + x;
             // only render the pixel if the alpha is 255
             if ((color & 0xFF000000) == 0xFF000000 && transformY < data.zbuffer[idx]) {
-               data.pixels[idx] = color;
+               data.pixels[idx] = colorLerp(color, level.fog, fog);
             }
          }
       }
