@@ -3,6 +3,9 @@
 #include <cstdint>
 
 struct HitWallInfo {
+   constexpr HitWallInfo(int x, int y, int i, int side, float wallDist, float perpDist)
+      : x(x), y(y), i(i), side(side), wallDist(wallDist), perpDist(perpDist) {}
+
    int x, y, i, side;
    float wallDist, perpDist;
 };

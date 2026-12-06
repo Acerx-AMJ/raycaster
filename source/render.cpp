@@ -143,7 +143,7 @@ void updateRenderEngine(RenderEngine &data, const Level &level, Vector2 player, 
             tile = levelAt(level, px, py);
             if (tile != 0 && getImage(tile - 1).transparent && tile != lastTile) {
                auto [wallDist, perpDist] = calculateDistance(side, sideDistX, sideDistY, deltax, deltay, raydirx, raydiry, player);
-               data.hit.push_back({px, py, tile, side, wallDist, perpDist});
+               data.hit.emplace_back(px, py, tile, side, wallDist, perpDist);
             }
             lastTile = tile;
          }
@@ -152,9 +152,9 @@ void updateRenderEngine(RenderEngine &data, const Level &level, Vector2 player, 
       while (tile == 0 || getImage(tile - 1).transparent);
 
       auto [wallDist, perpDist] = calculateDistance(side, sideDistX, sideDistY, deltax, deltay, raydirx, raydiry, player);
-      data.hit.push_back({px, py, tile, side, wallDist, perpDist});
+      data.hit.emplace_back(px, py, tile, side, wallDist, perpDist);
 
-      // draw the lines
+      // draw the lines in reverse order
       for (auto it = data.hit.rbegin(); it != data.hit.rend(); ++it) {
          if (!inBounds(it->x, it->y, level)) continue;
          const float inversePerp = 1.0f / it->perpDist;
