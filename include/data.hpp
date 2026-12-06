@@ -9,6 +9,7 @@ struct RaycasterImage {
    int height;
    bool directional;
    bool sprite;
+   bool transparent;
 };
 
 struct Sprite {

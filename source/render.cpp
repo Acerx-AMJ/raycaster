@@ -13,12 +13,28 @@ static constexpr inline int clampTextureSize(int tpos, int textureSize) {
    return (tpos < 0 ? 0 : tpos >= textureSize ? textureSize - 1 : tpos);
 }
 
-static constexpr inline void calculateRaycastStep(float raydir, float delta, float player, int map, int &step, float &sideDist) {
-   (raydir < 0.0f ? (step = -1, sideDist = (player - map) * delta) : (step =  1, sideDist = (map + 1.0f - player) * delta));
+static constexpr inline std::pair<int, float> calculateRaycastStep(float raydir, float delta, float player, int map) {
+   int step = (raydir < 0.0f ? -1 : 1);
+   float sideDist = (raydir < 0.0f ? (player - map) * delta : (map + 1.0f - player) * delta);
+   return {step, sideDist};
+}
+
+static constexpr inline std::pair<float, float> calculateDistance(int side, float sideDistX, float sideDistY, float deltax, float deltay, float raydirx, float raydiry, Vector2 player) {
+   float perpDist = (side ? sideDistY - deltay : sideDistX - deltax);
+   float wallDist = decimal(side ? player.x + perpDist * raydirx : player.y + perpDist * raydiry);
+   return {wallDist, perpDist};
+}
+
+static constexpr inline bool inBounds(int x, int y, const Level &level) {
+   return x >= 0 && x < level.width && y >= 0 && y < level.height;
 }
 
 static constexpr inline uint32_t darkenColor(uint32_t color) {
    return color - ((color >> 1) & 0x7F7F7F7F) + ((color >> 3) & 0x1F1F1F1F); // 62.5% brightness
+}
+
+static inline int levelAt(const Level &level, int x, int y) {
+   return level.map[x * level.height + y];
 }
 
 // render engine
@@ -27,7 +43,7 @@ void initRenderEngine(RenderEngine &data, int width, int height, size_t spriteCo
    data.width = width;
    data.height = height;
    data.pixels.resize(width * height);
-   data.zbuffer.resize(width);
+   data.zbuffer.resize(width * height);
    data.spriteOrder.resize(spriteCount);
 
    Image canvasImage {data.pixels.data(), width, height, 1, PIXELFORMAT_UNCOMPRESSED_R8G8B8A8};
@@ -105,64 +121,70 @@ void updateRenderEngine(RenderEngine &data, const Level &level, Vector2 player, 
       const float raydiry = direction.y + plane.y * camx;
       const float deltax = (raydirx == 0.0f ? INFINITY : fabsf(1.0f / raydirx));
       const float deltay = (raydiry == 0.0f ? INFINITY : fabsf(1.0f / raydiry));
-      int mapX = mapStartX, mapY = mapStartY;
+      int px = mapStartX, py = mapStartY, side = 0, tile = 0, lastTile = 0;
 
-      float sideDistX, sideDistY, perpWallDist, wallx;
-      int stepX, stepY, side;
-      calculateRaycastStep(raydirx, deltax, player.x, mapX, stepX, sideDistX);
-      calculateRaycastStep(raydiry, deltay, player.y, mapY, stepY, sideDistY);
+      auto [stepX, sideDistX] = calculateRaycastStep(raydirx, deltax, player.x, px);
+      auto [stepY, sideDistY] = calculateRaycastStep(raydiry, deltay, player.y, py);
+      data.hit.clear();
 
       do {
          if (sideDistX < sideDistY) {
             sideDistX += deltax;
-            mapX += stepX;
+            px += stepX;
             side = 0;
          }
          else {
             sideDistY += deltay;
-            mapY += stepY;
+            py += stepY;
             side = 1;
          }
-      }
-      while (mapX >= 0 && mapX < level.width && mapY >= 0 && mapY < level.height && level.map[mapX * level.height + mapY] == 0);
 
-      if (mapX < 0 || mapX >= level.width || mapY < 0 || mapY >= level.height) {
-         continue;
+         if (inBounds(px, py, level)) {
+            tile = levelAt(level, px, py);
+            if (tile != 0 && getImage(tile - 1).transparent && tile != lastTile) {
+               auto [wallDist, perpDist] = calculateDistance(side, sideDistX, sideDistY, deltax, deltay, raydirx, raydiry, player);
+               data.hit.push_back({px, py, tile, side, wallDist, perpDist});
+            }
+            lastTile = tile;
+         }
+         else break;
       }
+      while (tile == 0 || getImage(tile - 1).transparent);
 
-      if (side == 0) {
-         perpWallDist = sideDistX - deltax;
-         wallx = decimal(player.y + perpWallDist * raydiry);
-      }
-      else {
-         perpWallDist = sideDistY - deltay;
-         wallx = decimal(player.x + perpWallDist * raydirx);
-      }
+      auto [wallDist, perpDist] = calculateDistance(side, sideDistX, sideDistY, deltax, deltay, raydirx, raydiry, player);
+      data.hit.push_back({px, py, tile, side, wallDist, perpDist});
 
       // draw the lines
-      const float inversePerp = 1.0f / perpWallDist;
-      const int lineHeight = focal * inversePerp;
-      const float halfLineHeight = lineHeight * 0.5f;
-      const float camZ = jump * inversePerp;
+      for (auto it = data.hit.rbegin(); it != data.hit.rend(); ++it) {
+         if (!inBounds(it->x, it->y, level)) continue;
+         const float inversePerp = 1.0f / it->perpDist;
+         const int lineHeight = focal * inversePerp;
+         const float halfLineHeight = lineHeight * 0.5f;
+         const float camZ = jump * inversePerp;
 
-      const int drawStart = fmaxf(-halfLineHeight + halfHeight + pitch + camZ, 0.0f);
-      const int drawEnd = fminf(halfLineHeight + halfHeight + pitch + camZ, height);
+         const int drawStart = fmaxf(-halfLineHeight + halfHeight + pitch + camZ, 0.0f);
+         const int drawEnd = fminf(halfLineHeight + halfHeight + pitch + camZ, height);
 
-      const RaycasterImage &texture = getImage(level.map[mapX * level.height + mapY] - 1);
-      const uint32_t *texturePixels = (uint32_t*)texture.image.data;
-      const int tsize = texture.width;
+         const RaycasterImage &texture = getImage(it->i - 1);
+         const uint32_t *texturePixels = (uint32_t*)texture.image.data;
+         const int tsize = texture.width;
 
-      const int tlerp = wallx * tsize;
-      const int tx = ((!side && raydirx > 0.0f) || (side && raydiry < 0.0f) ? tsize - tlerp - 1 : tlerp);
-      const float step = 1.0f * tsize / lineHeight;
-      float texpos = (drawStart - pitch - camZ - halfHeight + halfLineHeight) * step;
+         const int tlerp = it->wallDist * tsize;
+         const int tx = ((!it->side && raydirx > 0.0f) || (it->side && raydiry < 0.0f) ? tsize - tlerp - 1 : tlerp);
+         const float step = 1.0f * tsize / lineHeight;
+         float texpos = (drawStart - pitch - camZ - halfHeight + halfLineHeight) * step;
 
-      for (int y = drawStart; y < drawEnd; ++y, texpos += step) {
-         const int ty = clampTextureSize(texpos, tsize);
-         const uint32_t color = texturePixels[tsize * ty + tx];
-         data.pixels[y * width + x] = (side ? darkenColor(color) : color);
+         for (int y = drawStart; y < drawEnd; ++y, texpos += step) {
+            const int ty = clampTextureSize(texpos, tsize);
+            const uint32_t color = texturePixels[tsize * ty + tx];
+            // only render pixels that aren't transparent
+            if ((color & 0xFF000000) == 0xFF000000) {
+               const int idx = y * width + x;
+               data.pixels[idx] = (it->side ? darkenColor(color) : color);
+               data.zbuffer[idx] = it->perpDist;
+            }
+         }
       }
-      data.zbuffer[x] = perpWallDist;
    }
 
    // sprite casting
@@ -192,11 +214,11 @@ void updateRenderEngine(RenderEngine &data, const Level &level, Vector2 player, 
       const float spriteY = sprite.y - player.y;
       const float transformX = invDet * (direction.y * spriteX - direction.x * spriteY);
       const float transformY = invDet * (-plane.y * spriteX + plane.x * spriteY);
-      const float inverseTransformY = 1.0f / transformY;
+      const float invTransformY = 1.0f / transformY;
 
-      const int spriteScreenX = halfWidth * (1 + transformX * inverseTransformY);
-      const int moveScreen = pitch + jump * inverseTransformY;
-      const int spriteSize = fabsf(focal * inverseTransformY);
+      const int spriteScreenX = halfWidth * (1 + transformX * invTransformY);
+      const int moveScreen = pitch + jump * invTransformY;
+      const int spriteSize = fabsf(focal * invTransformY);
       const int halfSpriteSize = spriteSize / 2;
 
       const int drawStartY = fmaxf(-halfSpriteSize + halfHeight + moveScreen, 0);
@@ -204,20 +226,21 @@ void updateRenderEngine(RenderEngine &data, const Level &level, Vector2 player, 
       const int drawStartX = fmaxf(-halfSpriteSize + spriteScreenX, 0);
       const int drawEndX = fminf(halfSpriteSize + spriteScreenX, width);
 
-      const float inverseSpriteSize = textureSize * 1.0f / spriteSize;
+      const float invSize = textureSize * 1.0f / spriteSize;
       const int halfScreenX = -halfSpriteSize + spriteScreenX;
+      const float move = -moveScreen - halfHeight + halfSpriteSize;
 
-      for (int x = drawStartX; x < drawEndX; ++x) {
-         if (x < 0 || x >= width || transformY <= 0.0f || transformY >= data.zbuffer[x]) {
-            continue;
-         }
+      for (int x = drawStartX; x < drawEndX && transformY > 0.0f; ++x) {
+         const int tx = (x - halfScreenX) * invSize;
 
-         const int tx = (x - halfScreenX) * inverseSpriteSize;
          for (int y = drawStartY; y < drawEndY; ++y) {
-            const int ty = (y - moveScreen - halfHeight + halfSpriteSize) * inverseSpriteSize;
+            const int ty = (y + move) * invSize;
             const uint32_t color = spritePixels[realTextureWidth * ty + tx];
+            const int idx = y * width + x;
             // only render the pixel if the alpha is 255
-            if ((color & 0xFF000000) == 0xFF000000) data.pixels[y * width + x] = color;
+            if ((color & 0xFF000000) == 0xFF000000 && transformY < data.zbuffer[idx]) {
+               data.pixels[idx] = color;
+            }
          }
       }
    }

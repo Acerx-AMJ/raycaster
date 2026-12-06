@@ -2,10 +2,16 @@
 #include "data.hpp"
 #include <cstdint>
 
+struct HitWallInfo {
+   int x, y, i, side;
+   float wallDist, perpDist;
+};
+
 struct RenderEngine {
    int width = 0;
    int height = 0;
    Texture canvasTexture;
+   std::vector<HitWallInfo> hit;
    std::vector<uint32_t> pixels;
    std::vector<float> zbuffer;
    std::vector<SpriteOrder> spriteOrder;

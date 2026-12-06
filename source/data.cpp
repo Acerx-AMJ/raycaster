@@ -24,7 +24,19 @@ RaycasterImage loadRaycasterImage(const char *path, int directionalSize, bool di
       printf("ERROR: texture's '%s' width (%d) and/or height (%d) is invalid. They both should be non-zero.\n", path, realWidth, realHeight);
       exit(EXIT_FAILURE);
    }
-   return {image, realWidth, realHeight, directional, sprite};
+
+   // check for any transparent pixels
+   Color *data = (Color*)image.data;
+   int size = realWidth * realHeight;
+   bool transparent = false;
+
+   for (int i = 0; !sprite && i < size; ++i) {
+      if (data[i].a != 255) {
+         transparent = true;
+         break;
+      }
+   }
+   return {image, realWidth, realHeight, directional, sprite, transparent};
 }
 
 // load all textures
